@@ -386,4 +386,5 @@ def test_station_pattern():
     assert r["kwLegacy"] == [[True, False], "土地:true:1000,中古マンション:true:,不動産:false:5000,中古物件:true:"]   # 旧形式の入力も読める
     assert r["down"][0] == 0 and r["down"][1] and r["down"][2]   # 下落(マイナス)の価格推移も入力でき、LPに「下落」と出る
     assert r["labels"] == [True] * 5   # 長い地域名(広島市東区)のグラフのラベルが切れない
+    assert r["chartFit"] == [True] * 6   # 長い区分名・系列名・地域名のグラフのラベルが切れない/重ならない
     assert r["std"] == 300 and r["denied"]

@@ -119,6 +119,13 @@ const r = vm.runInContext(`(function () {
   var hb = hbarsSvg_([['広島市東区', 532, true], ['広島県', 486, false], ['全国', 503, false]]), hbx = Number(hb.match(/<rect x="([0-9.]+)"/)[1]), lbx = Number(hb.match(/<text x="([0-9.]+)"[^>]*class="ch-lab"/)[1]);
   var lb = landBarsSvg_([{ city: '広島市東区', tsubo_price_man: 40, highlight: true }, { city: '福山市', tsubo_price_man: 30 }], true);
   r.labels = [hbx >= 5 * 18, lbx >= 5 * 18, lb.indexOf('>広島市東区<') > 0, lb.indexOf('東区市') < 0, Number(hbarsSvg_([['上田市', 1, true], ['長野県', 2], ['全国', 3]]).match(/<rect x="([0-9.]+)"/)[1]) >= 70];
+  // グラフのラベルが切れない: 年収階級のドーナツ(区分名が長い)・価格推移(系列名が長い)・比較の棒グラフ(スマホ幅で名前が長い)
+  var dn = donutSvg_([{ label: '300万未満', share: .1 }, { label: '300万〜500万未満', share: .3 }, { label: '500万〜700万未満', share: .25 }, { label: '700万〜1000万未満', share: .2 }, { label: '1000万以上', share: .15 }]);
+  var dnW = Number(dn.match(/viewBox="0 0 ([0-9.]+) /)[1]);
+  var tl = trendLinesSvg_({ labels: ['2023年1月', '2023年7月', '2024年1月', '2024年7月', '2025年1月'], unit: '指数', '中古マンション(名古屋市中区)': [100, 105, 112, 118, 120], '土地': [100, 102, 103, 104, 105] }, true);
+  var tlW = Number(tl.match(/viewBox="0 0 ([0-9.]+) /)[1]), tlX = (tl.match(/class="ch-sub">2023年[0-9]+月</g) || []).length;
+  var lbc = landBarsSvg_([{ city: '名古屋市中区', tsubo_price_man: 40, highlight: true }, { city: '名古屋市千種区', tsubo_price_man: 30 }, { city: '愛知郡東郷町', tsubo_price_man: 25 }, { city: '西春日井郡豊山町', tsubo_price_man: 20 }, { city: '北名古屋市', tsubo_price_man: 15 }], true);
+  r.chartFit = [dnW >= 500, tlW >= 340, tl.indexOf('(名古屋市中区)</tspan>') > 0, tlX <= 3, (lbc.match(/<tspan/g) || []).length >= 4, lbc.indexOf('>名古屋市<') < 0 || lbc.indexOf('名古屋市') > 0];
   // 路線・駅版の会社に追加したエリアも同じパターン/会社の複製も引き継ぐ
   var a2 = api_add_area(stn.companyId, '長野県', '東御市').areaId, dup = api_duplicate_company(stn.companyId, '複製');
   r.inherit = [api_get(a2).pattern, api_get(dup.areaIds[0]).pattern, !!api_get(dup.areaIds[0]).tables['inputs.used_house.station_image']];

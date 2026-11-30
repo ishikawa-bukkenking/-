@@ -3,7 +3,8 @@
 function f1_(x) { return x.toFixed(1); }
 
 function donutSvg_(brackets) {
-  var size = 360, w = size + 140, h = size + 70, cx = w / 2, cy = h / 2, rOut = size * 0.30, rIn = size * 0.18;
+  var size = 360, rOut = size * 0.30, rIn = size * 0.18, maxLab = Math.max.apply(null, brackets.map(function (b) { return String(b.label).length; })), side = rOut + 14 + Math.ceil(maxLab * 18) + 8;   // 区分名(700万〜1000万未満など)が左右で切れないよう、幅を取る
+  var w = Math.max(size + 140, Math.ceil(side * 2)), h = size + 70, cx = w / 2, cy = h / 2;
   var tot = brackets.reduce(function (s, b) { return s + b.share; }, 0) || 1;
   var top = 0;
   brackets.forEach(function (b, i) { if (b.share > brackets[top].share) top = i; });
@@ -56,7 +57,16 @@ function hbarsSvg_(rows, width) {
 function landBarsSvg_(items, compact) {
   var width = 720, height = 250;
   if (compact) { width = 340; height = 240; }
-  var n = items.length, top = 40, bottom = 50, side = compact ? 8 : 20;
+  var n = items.length, side = compact ? 8 : 20, fs = compact ? 13 : 15, perLine = Math.max(3, Math.floor(((width - 2 * side) / n) / fs));
+  var splitLab = function (lab) {   // 列の幅に入らない名前は、「市」「郡」のところで2行にする
+    lab = String(lab); if (lab.length <= perLine) return [lab];
+    var cut = -1; for (var q = 0; q < lab.length - 1; q++) if ((lab[q] === '市' || lab[q] === '郡') && q + 1 <= perLine) cut = q + 1;
+    if (cut < 0) cut = perLine;
+    return [lab.slice(0, cut), lab.slice(cut, cut + perLine + 1)];
+  };
+  var labLines = items.map(function (r) { return splitLab(r.city); }), twoL = labLines.some(function (x) { return x.length > 1; });
+  var top = 40, bottom = twoL ? 50 + fs + 4 : 50;
+  height += twoL ? fs + 4 : 0;
   var mx = Math.max.apply(null, items.map(function (r) { return r.tsubo_price_man || 0; })) || 1;
   var cw = (width - 2 * side) / n, bw = Math.min(96, cw * (compact ? 0.7 : 0.62)), ph = height - top - bottom, out = [];
   items.forEach(function (r, i) {
@@ -65,7 +75,7 @@ function landBarsSvg_(items, compact) {
     var label = r.city;
     out.push('<rect x="' + f1_(x) + '" y="' + f1_(top + ph - bh) + '" width="' + f1_(bw) + '" height="' + f1_(bh) + '" rx="4" fill="' + fill + '"/>' +
       '<text x="' + f1_(cxm) + '" y="' + f1_(top + ph - bh - 8) + '" text-anchor="middle" class="ch-val" font-weight="' + wt + '">' + num_(v) + (compact ? '' : '<tspan class="ch-unit">万円/坪</tspan>') + '</text>' +
-      '<text x="' + f1_(cxm) + '" y="' + (top + ph + 26) + '" text-anchor="middle" class="ch-lab" font-weight="' + wt + '" style="font-size:' + (compact ? 13 : 15) + 'px">' + esc_(label) + '</text>');
+      '<text x="' + f1_(cxm) + '" y="' + (top + ph + 26) + '" text-anchor="middle" class="ch-lab" font-weight="' + wt + '" style="font-size:' + fs + 'px">' + esc_(labLines[i][0]) + (labLines[i][1] ? '<tspan x="' + f1_(cxm) + '" dy="' + (fs + 4) + '">' + esc_(labLines[i][1]) + '</tspan>' : '') + '</text>');
   });
   out.push('<line x1="' + side + '" x2="' + (width - side) + '" y1="' + (top + ph) + '" y2="' + (top + ph) + '" stroke="var(--c-line)" stroke-width="1.5"/>');
   return '<svg class="chart" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="坪単価(万円/坪)の比較">' + out.join('') + '</svg>';
@@ -79,6 +89,11 @@ function trendLinesSvg_(series, compact) {
   var width = 760, height = 230, left = 56, right = 120, top = 24, bottom = 40;
   if (compact) { width = 340; height = 300; left = 44; right = 112; }
   right += 40;
+  var nameParts = function (k) { var m = String(k).match(/^([^(（]+)([(（].*)$/); return m ? [m[1], m[2]] : [String(k)]; };   // 「中古マンション(名古屋市中区)」は、かっこの前後で2行にする
+  var maxPart = Math.max.apply(null, lines.map(function (l) { return Math.max.apply(null, nameParts(l[0]).map(function (x) { return x.length; })); }));
+  var needRight = Math.ceil(maxPart * 17) + 16;
+  if (needRight > right) { width += needRight - right; right = needRight; }
+  if (lines.some(function (l) { return nameParts(l[0]).length > 1; })) height += compact ? 70 : 60;   // 2行の系列名が重ならないよう、高さも広げる   // 系列名が長いときは、グラフ全体の幅を広げて、名前が右で切れないようにする
   var unit = series.unit || '';
   var cols = { 'マンション': 'var(--c-accent)', '中古マンション': 'var(--c-accent)', '中古戸建': 'var(--c-teal-600)', '中古戸建て': 'var(--c-teal-600)', '土地': 'var(--c-slate)' };
   var vals = [0];
@@ -93,7 +108,8 @@ function trendLinesSvg_(series, compact) {
     out.push('<line x1="' + left + '" x2="' + (left + pw) + '" y1="' + f1_(Y(v)) + '" y2="' + f1_(Y(v)) + '" stroke="var(--c-line)" stroke-dasharray="3 4"/>' +
       '<text x="' + (left - 8) + '" y="' + f1_(Y(v) + 5) + '" text-anchor="end" class="ch-sub">' + num_(Math.round(v)) + '</text>');
   }
-  var step = Math.max(1, Math.floor(labels.length / (compact ? 3 : 6)));
+  var labW = Math.max.apply(null, labels.map(function (x) { return String(x).length; })) * 13 + 10, fit = Math.max(2, Math.floor(pw / labW));   // 横軸の目盛りは、重ならない数だけ表示する
+  var step = Math.max(1, Math.ceil(labels.length / Math.min(fit, compact ? 3 : 6)));
   for (var i = 0; i < labels.length; i += step) {
     out.push('<text x="' + f1_(X(i)) + '" y="' + (height - 14) + '" text-anchor="middle" class="ch-sub">' + esc_(labels[i]) + '</text>');
   }
@@ -108,12 +124,14 @@ function trendLinesSvg_(series, compact) {
   });
   // 線の右端の名前と値は、重ならないよう上下に離して置く
   ends.sort(function (p, q) { return p.y - q.y; });
-  var gap = Math.min(46, (ph + 30) / Math.max(ends.length, 1)), prev = -1e9;
+  var twoLine = lines.some(function (l) { return nameParts(l[0]).length > 1; });
+  var gap = Math.min(twoLine ? 70 : 46, (ph + 30) / Math.max(ends.length, 1)), prev = -1e9;
   ends.forEach(function (e) { e.ly = Math.max(e.y, prev + gap); prev = e.ly; });
   var over = ends.length ? ends[ends.length - 1].ly - (top + ph + 6) : 0;
   if (over > 0) ends.forEach(function (e) { e.ly -= over; });
   ends.forEach(function (e) {
-    out.push('<text x="' + f1_(e.x) + '" y="' + f1_(e.ly + 2) + '" class="ch-lab" font-weight="700" fill="' + e.c + '">' + esc_(e.k) + '</text><text x="' + f1_(e.x) + '" y="' + f1_(e.ly + 22) + '" class="ch-val" fill="' + e.c + '">' + e.val + '</text>');
+    var np = nameParts(e.k), two = np.length > 1;
+    out.push('<text x="' + f1_(e.x) + '" y="' + f1_(e.ly + 2) + '" class="ch-lab" font-weight="700" fill="' + e.c + '">' + esc_(np[0]) + (two ? '<tspan x="' + f1_(e.x) + '" dy="20">' + esc_(np[1]) + '</tspan>' : '') + '</text><text x="' + f1_(e.x) + '" y="' + f1_(e.ly + (two ? 48 : 22)) + '" class="ch-val" fill="' + e.c + '">' + e.val + '</text>');
   });
   if (unit) out.push('<text x="' + left + '" y="12" class="ch-sub">単位: ' + esc_(unit) + '</text>');
   return '<svg class="chart" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="直近3年間の価格推移(万円)">' + out.join('') + '</svg>';
