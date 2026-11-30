@@ -140,3 +140,21 @@ def test_station_table_autosave_in_browser(tmp_path):
         assert j["down"] == ["-3.2", "-1.1", "down", "1.1"]   # 価格推移: 下落を選ぶとマイナスで保存される/「-」付きの入力も下落になる
     finally:
         s.stop()
+
+
+@pytest.mark.skipif(not (ROOT / "node_modules" / "playwright-core").exists() or not _chrome() or subprocess.run(["which", "pdftotext"], capture_output=True).returncode != 0, reason="ブラウザまたは pdftotext が無い")
+def test_pdf_house_sections_fit_one_page(tmp_path):
+    """PDFにしたとき、物件種別のページ(大きな分布表と中央値つき)が1ページに収まり、「REINS・SUUMO調べ」だけのページができない"""
+    html, pdf = tmp_path / "lp.html", tmp_path / "lp.pdf"
+    geo = ROOT / "data" / "cache" / "長野県"
+    if not geo.exists():
+        pytest.skip("境界データが無い")
+    subprocess.run(["node", str(ROOT / "tests" / "pdf_lp.js"), str(geo), str(html)], check=True, capture_output=True, timeout=120)
+    subprocess.run(["node", str(ROOT / "tests" / "pdf_print.mjs"), _chrome(), str(html), str(pdf)], check=True, capture_output=True, timeout=120)
+    n = int(next(l for l in subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True).stdout.splitlines() if l.startswith("Pages")).split()[1])
+    pages = [subprocess.run(["pdftotext", "-f", str(i), "-l", str(i), "-layout", str(pdf), "-"], capture_output=True, text=True).stdout for i in range(1, n + 1)]
+    only_src = [i + 1 for i, t in enumerate(pages) if "調べ" in t and len(t.strip()) < 60]
+    assert not only_src, f"出典の行だけのページがあります: {only_src}"
+    for head in ("05 中古戸建て", "06 中古マンション", "07 新築戸建て"):
+        page = next(t for t in pages if head in t)
+        assert "調べ" in page, f"{head} のページに出典の行がありません(次のページに送られています)"

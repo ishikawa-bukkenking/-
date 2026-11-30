@@ -240,10 +240,10 @@ a{color:var(--c-ink)}
   .grouped>.wrap>.areablk:first-of-type{break-before:auto;page-break-before:auto}
   .areatag{font-size:1.1rem}
   [id^="income"] .areablk{zoom:.92;--z:.92}[id^="trend"] .areablk{zoom:.76;--z:.76}[id^="land"] .areablk{zoom:.88;--z:.88}
-  [id^="used_house"] .areablk,[id^="used_mansion"] .areablk,[id^="new_house"] .areablk{zoom:.9;--z:.9}
+  [id^="used_house"] .areablk,[id^="used_mansion"] .areablk,[id^="new_house"] .areablk{zoom:.8;--z:.8}
   [id^="search"] .areablk{zoom:1.3;--z:1.3}[id^="summary"] .areablk{zoom:1.05;--z:1.05}
   #top>.wrap{zoom:1.3}#area>.wrap{zoom:.9}#area.many>.wrap{zoom:.76}[id^="income"]>.wrap{zoom:.92}[id^="trend"]>.wrap{zoom:.76}[id^="land"]>.wrap{zoom:.88}
-  [id^="used_house"]>.wrap,[id^="used_mansion"]>.wrap,[id^="new_house"]>.wrap{zoom:.9}
+  [id^="used_house"]>.wrap,[id^="used_mansion"]>.wrap,[id^="new_house"]>.wrap{zoom:.8}
   [id^="search"]>.wrap{zoom:1.3}[id^="summary"]>.wrap{zoom:1.05}.point>.wrap{zoom:1.3}#competitors>.wrap{zoom:1.4}#listings>.wrap{zoom:1.3}.q>.wrap{zoom:1.15}
   a{text-decoration:none;color:inherit}
   /* 印刷はつねにPC幅のレイアウト */
