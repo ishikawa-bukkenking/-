@@ -39,7 +39,7 @@ function donutSvg_(brackets) {
 /** rows: [[label, value, highlight]] */
 function hbarsSvg_(rows, width) {
   width = width || 560;
-  var unit = '万円', barH = 44, gap = 16, left = 70;
+  var unit = '万円', barH = 44, gap = 16, maxLab = Math.max.apply(null, rows.map(function (r) { return String(r[0]).length; })), left = Math.max(70, Math.ceil(maxLab * 18) + 22);   // 長い地域名(広島市東区など)でも、ラベルが左で切れないように幅を取る
   var mx = Math.max.apply(null, rows.map(function (r) { return r[1]; })) || 1;
   var h = rows.length * (barH + gap) + gap, out = [];
   rows.forEach(function (r, i) {
@@ -62,7 +62,7 @@ function landBarsSvg_(items, compact) {
   items.forEach(function (r, i) {
     var x = side + i * cw + (cw - bw) / 2, v = r.tsubo_price_man || 0, bh = ph * v / mx, hi = r.highlight;
     var fill = hi ? 'var(--c-accent)' : 'var(--c-teal-400)', cxm = x + bw / 2, wt = hi ? 700 : 500;
-    var label = compact ? r.city.replace(/市$/, '') + '市' : r.city;
+    var label = r.city;
     out.push('<rect x="' + f1_(x) + '" y="' + f1_(top + ph - bh) + '" width="' + f1_(bw) + '" height="' + f1_(bh) + '" rx="4" fill="' + fill + '"/>' +
       '<text x="' + f1_(cxm) + '" y="' + f1_(top + ph - bh - 8) + '" text-anchor="middle" class="ch-val" font-weight="' + wt + '">' + num_(v) + (compact ? '' : '<tspan class="ch-unit">万円/坪</tspan>') + '</text>' +
       '<text x="' + f1_(cxm) + '" y="' + (top + ph + 26) + '" text-anchor="middle" class="ch-lab" font-weight="' + wt + '" style="font-size:' + (compact ? 13 : 15) + 'px">' + esc_(label) + '</text>');

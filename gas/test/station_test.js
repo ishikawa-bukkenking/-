@@ -115,6 +115,10 @@ const r = vm.runInContext(`(function () {
   var ds = api_save(c10, { 'inputs.price_trend.city_3y_pct': '-3.2', 'inputs.price_trend.prefecture_3y_pct': '-1.5', 'yearly.0': '-1', 'yearly.1': '-1.2', 'yearly.2': '-1' });
   var hd = buildArea_(c10).html, dtext = hd.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   r.down = [Object.keys(ds.errors).length, dtext.indexOf('3.20%の下落') >= 0, dtext.indexOf('1.00%、2年目は1.20%、3年目は1.00%の下落') >= 0];
+  // グラフのラベル: 長い地域名(広島市東区)でも、左で切れない/比較の棒グラフで「市」が重ならない
+  var hb = hbarsSvg_([['広島市東区', 532, true], ['広島県', 486, false], ['全国', 503, false]]), hbx = Number(hb.match(/<rect x="([0-9.]+)"/)[1]), lbx = Number(hb.match(/<text x="([0-9.]+)"[^>]*class="ch-lab"/)[1]);
+  var lb = landBarsSvg_([{ city: '広島市東区', tsubo_price_man: 40, highlight: true }, { city: '福山市', tsubo_price_man: 30 }], true);
+  r.labels = [hbx >= 5 * 18, lbx >= 5 * 18, lb.indexOf('>広島市東区<') > 0, lb.indexOf('東区市') < 0, Number(hbarsSvg_([['上田市', 1, true], ['長野県', 2], ['全国', 3]]).match(/<rect x="([0-9.]+)"/)[1]) >= 70];
   // 路線・駅版の会社に追加したエリアも同じパターン/会社の複製も引き継ぐ
   var a2 = api_add_area(stn.companyId, '長野県', '東御市').areaId, dup = api_duplicate_company(stn.companyId, '複製');
   r.inherit = [api_get(a2).pattern, api_get(dup.areaIds[0]).pattern, !!api_get(dup.areaIds[0]).tables['inputs.used_house.station_image']];
