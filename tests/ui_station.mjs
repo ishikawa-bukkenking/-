@@ -45,6 +45,17 @@ const tr2 = p.locator('.field[data-k="yearly.0"]');
 await tr2.locator('input').fill('-1.1'); await p.waitForTimeout(1500);
 const vv = (await rpc('api_get', c.areaId)).result.values;
 out.down = [vv['inputs.price_trend.city_3y_pct'], vv['yearly.0'], await tr2.locator('select').inputValue(), await tr2.locator('input').inputValue()];
+// 会社の作成: 市区町村を複数選んで(一括で)、1つのエリアとして合算する
+await p.goto(base + '/#'); await p.waitForTimeout(800);
+await p.evaluate(() => { location.hash = ''; route(); }); await p.waitForTimeout(800);
+await p.fill('#nc', '株式会社複数選択'); await p.selectOption('#np', '長野県');
+await p.fill('#ncity', '上田市'); await p.click('button:has-text("市区町村を追加")');
+await p.fill('#ncity', '東御市'); await p.click('button:has-text("市区町村を追加")');
+out.chips = await p.locator('button:has-text("×")').count();
+out.mergeShown = await p.locator('#nmerge').isVisible();
+await p.selectOption('#nmerge', 'merged'); await p.click('button:has-text("追加して入力を始める")'); await p.waitForTimeout(2000);
+const lst = (await rpc('api_list')).result.companies.find(x => x.name === '株式会社複数選択');
+out.created = [lst && lst.areas.length, lst && lst.areas.map(x => x.city).sort().join(','), (await p.locator('body').innerText()).indexOf('合算パターン') >= 0];
 out.errs = errs;
 console.log(JSON.stringify(out));
 await b.close();

@@ -124,15 +124,16 @@ function groupAreaSections_(cap, models, N) {
 /** 会社の複数エリアをまとめたLPの「対象エリア」: 地図に全エリアを強調し、世帯数はエリアごと、加盟店は1つの一覧にまとめる */
 function areaMultiHtml_(models, multi, no) {
   multi = multi || { maps: [], pins: [], franchise: { items: [] } };
-  var names = models.map(function (x) { return x.meta.city; }), items = multi.franchise.items, frN = items.length;
-  var hhs = models.map(function (x) { return x.area.households; }), allHh = hhs.every(function (v) { return v != null; });
-  var total = allHh ? hhs.reduce(function (s, v) { return s + v; }, 0) : null;
+  var merged = !!multi.merged, allModels = merged ? multi.cityModels : models;   // 合算: 合計の世帯数は1つ(入力値、または各市区町村の合計)
+  var names = allModels.map(function (x) { return merged ? (x.meta.geo_city || x.meta.city) : x.meta.city; }), items = multi.franchise.items, frN = items.length;
+  var hhs = allModels.map(function (x) { return x.area.households; }), allHh = merged ? models[0].area.households != null : hhs.every(function (v) { return v != null; });
+  var total = allHh ? (merged ? models[0].area.households : hhs.reduce(function (s, v) { return s + v; }, 0)) : null;
   var prefs = models.map(function (x) { return x.meta.prefecture; }).filter(function (p, i, a) { return a.indexOf(p) === i; });
   var maps = multi.maps.length ? multi.maps.map(function (mp) { return mp.svg; }).join('') : slot_('地図', ['行政区域データの取得に失敗']);
   return '<section class="sec' + (frN > 6 ? ' many' : '') + '" id="area"><div class="wrap rv"><p class="sec-no">' + no + '　対象エリア</p><h2>' +
     esc_(names.join('・')) + 'を商圏に、' + (total != null ? '合計<span class="em">' + num_(total) + '世帯</span>の' : '') + 'エリアを調査しました</h2>' +
     '<div class="split"><div>' + maps + mapLegend_(multi.pins) + '</div><div class="grid">' +
-    models.map(function (x) { return kpi_(x.area.households, '世帯', x.meta.city + 'の世帯数', 'flat'); }).join('') +
+    (merged && !multi.hhPerCity ? kpi_(models[0].area.households, '世帯', names.join('・') + 'の世帯数(合計)', 'flat') : allModels.map(function (x) { return kpi_(x.area.households, '世帯', (merged ? (x.meta.geo_city || x.meta.city) : x.meta.city) + 'の世帯数', 'flat'); }).join('')) +
     (allHh ? '' : slot_('世帯数', ['各エリアの世帯数'])) + '</div></div>' +
     '<div class="card fr-card"><p class="sub">' + esc_(prefs.join('・')) + 'の物件王加盟店' + (frN ? '（' + frN + '社）' : '') + '</p>' +
     (frN ? '<ul class="fr fr-all">' + items.map(function (f) {
@@ -173,7 +174,7 @@ function renderPage_(models, report, assets, styleCss, multi) {
     '<img class="king" src="' + assets.king + '" alt="物件王の王様キャラクター">' +
     '<nav class="anchors" aria-label="セクション">' + toc.filter(function (x) { return x[0] !== 'top'; }).map(function (x) { return '<a href="#' + x[0] + '">' + x[1] + '</a>'; }).join('') + '</nav>' +
     (model.cta_url ? '<div><a class="btn" href="' + esc_(model.cta_url) + '">お問い合わせ・資料請求</a></div>' : '') + '</div></header><main>');
-  if (many) h.push(areaMultiHtml_(models, multi, N())); else {
+  if (many || (multi && multi.merged)) h.push(areaMultiHtml_(models, multi, N())); else {
   var frN = a.franchise.items.length;
   h.push('<section class="sec' + alt() + (frN > 6 ? ' many' : '') + '" id="area"><div class="wrap rv"><p class="sec-no">' + N() + '　対象エリア</p><h2>' +
     (a.households != null ? esc_(m.city) + 'を商圏に、<span class="em">' + num_(a.households) + '世帯</span>のエリアを調査しました' : esc_(m.city) + 'を商圏としたエリアを調査しました') +

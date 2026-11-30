@@ -46,19 +46,36 @@ function api_list() {
 }
 
 /** pattern: 'standard'(標準) / 'station'(路線・駅別の物件数あり)。会社ごとに決まり、追加するエリアも同じパターンになる */
-function api_create_company(name, pref, city, pattern) {
+function api_create_company(name, pref, city, pattern, extraCities, merge) {
   requireUser_();
   normalizePrefecture_(pref);
   if (!String(city || '').trim()) throw new Error('市区町村を入力してください。');
-  var cid = createCompany_(name);
-  return { companyId: cid, areaId: createArea_(cid, pref, city, pattern === 'station' ? { pattern: 'station' } : null) };
+  var cities = [String(city).trim()];   // 複数の市区町村を一緒に選んで作成できる(同じ都道府県)
+  (Array.isArray(extraCities) ? extraCities : []).forEach(function (c) { c = String(c || '').trim(); if (c && cities.indexOf(c) < 0) cities.push(c); });
+  if (cities.length > 10) throw new Error('一度に作成できるエリアは10個までです。');
+  var cid = createCompany_(name), mergeOn = merge === true || merge === 'merged' || merge === '1', ids = [];
+  cities.forEach(function (c) {
+    var init = {};
+    if (pattern === 'station') init.pattern = 'station';
+    if (mergeOn && cities.length > 1) init.merge = '1';   // 複数エリアを1つのエリアとして合算する(入力は1つ目のエリアだけ)
+    ids.push(createArea_(cid, pref, c, Object.keys(init).length ? init : null));
+  });
+  return { companyId: cid, areaId: ids[0], areaIds: ids };
+}
+function companyMerge_(companyId) {
+  var first = listAreas_().filter(function (x) { return x.companyId === companyId; })[0], a = first ? areaById_(first.id) : null;
+  return !!(a && a.values.merge === '1');
 }
 function companyPattern_(companyId) {
   var first = listAreas_().filter(function (x) { return x.companyId === companyId; })[0];
   var a = first ? areaById_(first.id) : null;
   return a && a.values.pattern === 'station' ? 'station' : 'standard';
 }
-function api_add_area(companyId, pref, city) { requireUser_(); return { areaId: createArea_(companyId, pref, city, companyPattern_(companyId) === 'station' ? { pattern: 'station' } : null) }; }
+function api_add_area(companyId, pref, city) {
+  requireUser_();
+  var init = {}; if (companyPattern_(companyId) === 'station') init.pattern = 'station'; if (companyMerge_(companyId)) init.merge = '1';
+  return { areaId: createArea_(companyId, pref, city, Object.keys(init).length ? init : null) };
+}
 function api_rename_company(id, name) { requireUser_(); renameCompany_(id, name); return { ok: true }; }
 function api_delete_area(areaId) { requireUser_(); deleteArea_(areaId); return { ok: true }; }
 function api_delete_company(id) { requireUser_(); deleteCompany_(id); return { ok: true }; }
@@ -72,9 +89,9 @@ function api_get(areaId) {
   var c = companyById_(a.companyId), st = readSettings_(), images = {};
   FIELDS_.forEach(function (f) { if (f.t === 'image') images[f.k] = /^drive:/.test(a.values[f.k] || ''); });
   var siblings = listAreas_().filter(function (x) { return x.companyId === a.companyId; }).map(function (x) { return { id: x.id, label: x.pref + ' ' + x.city }; });
-  var pattern = a.values.pattern === 'station' ? 'station' : 'standard';
+  var pattern = a.values.pattern === 'station' ? 'station' : 'standard', merged = a.values.merge === '1', primaryId = primaryAreaId_(a);
   var shown = Object.assign({}, a.values); if (!shown['kw.list']) shown['kw.list'] = JSON.stringify(kwListFromValues_(shown));   // 旧形式の入力も、一覧の形で渡す
-  return { id: a.id, company: c ? { id: c.id, name: c.name } : { id: '', name: '' }, pattern: pattern, fields: fieldsMeta_(pattern), values: shown, images: images,
+  return { id: a.id, company: c ? { id: c.id, name: c.name } : { id: '', name: '' }, pattern: pattern, merged: merged, primaryId: primaryId, fields: fieldsMeta_(pattern), values: shown, images: images,
     tables: TABLE_KEYS_.reduce(function (o, k) { o[k] = savedTable_(a.values, k); return o; }, {}), prevs: STATION_KEYS_.reduce(function (o, k) { o[k] = !!a.values['tblprev.' + k]; return o; }, {}), aiReady: !!aiKey_(),
     autoHouseholds: a.values['auto.households'] ? Number(a.values['auto.households']) : null, hasEstat: !!st.estat,
     url: lpUrl_(st, primaryAreaId_(a)), primary: primaryAreaId_(a) === a.id, provisional: !st.url, prefectures: PREFECTURES, siblings: siblings };
@@ -137,6 +154,11 @@ function api_uploadImage(areaId, key, dataUrl) {
 /** 未入力の項目と整合性チェック(LPを組み立てて判定)。未入力件数は一覧用に保存する */
 function api_status(areaId) {
   requireUser_();
+  var ar0 = areaById_(areaId);
+  if (ar0 && ar0.values.merge === '1' && primaryAreaId_(ar0) !== areaId) {   // 合算パターンの2つ目以降のエリアは、入力不要(1つ目のエリアで入力)
+    setAreaMissing_(areaId, 0);
+    return { missing: [], checksNg: [], city: ar0.values.city || ar0.city, merged: true, totals: {} };
+  }
   try {
     var r = buildArea_(areaId), miss = r.report.missing();
     setAreaMissing_(areaId, miss.length);

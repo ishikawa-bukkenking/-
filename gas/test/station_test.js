@@ -126,6 +126,23 @@ const r = vm.runInContext(`(function () {
   var tlW = Number(tl.match(/viewBox="0 0 ([0-9.]+) /)[1]), tlX = (tl.match(/class="ch-sub">2023年[0-9]+月</g) || []).length;
   var lbc = landBarsSvg_([{ city: '名古屋市中区', tsubo_price_man: 40, highlight: true }, { city: '名古屋市千種区', tsubo_price_man: 30 }, { city: '愛知郡東郷町', tsubo_price_man: 25 }, { city: '西春日井郡豊山町', tsubo_price_man: 20 }, { city: '北名古屋市', tsubo_price_man: 15 }], true);
   r.chartFit = [dnW >= 500, tlW >= 340, tl.indexOf('(名古屋市中区)</tspan>') > 0, tlX <= 3, (lbc.match(/<tspan/g) || []).length >= 4, lbc.indexOf('>名古屋市<') < 0 || lbc.indexOf('名古屋市') > 0];
+  // 複数エリアを一緒に作成(エリアごとに分ける)/1つのエリアとして合算する
+  var sep = api_create_company('株式会社分ける', '長野県', '上田市', '', ['東御市', '小諸市', '上田市'], false);
+  var sepVals = sep.areaIds.map(function (id) { return api_get(id).values; });
+  r.multiCreate = [sep.areaIds.length, sepVals.map(function (v) { return v.city; }).join(','), sepVals.every(function (v) { return !v.merge; })];
+  var tooMany; try { api_create_company('株式会社多い', '長野県', '上田市', '', ['A市', 'B市', 'C市', 'D市', 'E市', 'F市', 'G市', 'H市', 'I市', 'J市'], false); tooMany = ''; } catch (e) { tooMany = e.message; } r.tooMany = tooMany.indexOf('10個') >= 0;
+  var mg = api_create_company('株式会社合算', '長野県', '上田市', 'station', ['東御市'], true);
+  api_save(mg.areaId, { 'inputs.area.households': '30000', 'inputs.income.city_avg_man': '500', 'inputs.income.prefecture_avg_man': '486', 'inputs.income.national_avg_man': '503', 'inputs.income.rank_in_prefecture': '2', 'inputs.used_house.price_man': '3000' });
+  api_saveTable(mg.areaId, 'inputs.used_house.station_image', { lines: ['しなの鉄道'], rows: ['上田駅〜大屋駅'], cells: [['50']] });
+  var mlp = doGet({ parameter: { id: mg.areaId } }).html, mlp2 = doGet({ parameter: { id: mg.areaIds[1] } }).html, mt = mlp.replace(/<[^>]+>/g, ' ').split('　').join(' ').replace(/  +/g, ' ');
+  var addM = api_add_area(mg.companyId, '長野県', '小諸市').areaId, gv = api_get(addM);
+  r.merged = [mlp === mlp2, (mlp.match(/id="income/g) || []).length, (mlp.match(/<svg class="area-map"/g) || []).length, (mlp.match(/class="map-label"/g) || []).length, mt.indexOf('上田市・東御市を商圏に、合計 30,000世帯') >= 0, mt.indexOf('上田市・東御市') >= 0 && mt.indexOf('上田市・東御市 土地') >= 0, mt.indexOf('しなの鉄道') >= 0 && mt.indexOf('物件数は 50件') >= 0, gv.merged, gv.pattern, gv.primaryId === mg.areaId];
+  var st2 = api_status(mg.areaIds[1]);   // 2つ目以降のエリアは入力不要
+  r.mergedStatus = [st2.merged, st2.missing.length, api_get(mg.areaIds[1]).merged];
+  var hhSum = api_create_company('株式会社世帯合計', '長野県', '上田市', '', ['東御市'], true);
+  r.mergedNoHh = doGet({ parameter: { id: hhSum.areaId } }).html.indexOf('上田市・東御市を商圏に') > 0;   // 世帯数を入力していなければ、各市の合計(取得できなければ未入力)
+  var dupM = api_duplicate_company(mg.companyId, '合算コピー');
+  r.mergedDup = api_get(dupM.areaIds[0]).merged;
   // 路線・駅版の会社に追加したエリアも同じパターン/会社の複製も引き継ぐ
   var a2 = api_add_area(stn.companyId, '長野県', '東御市').areaId, dup = api_duplicate_company(stn.companyId, '複製');
   r.inherit = [api_get(a2).pattern, api_get(dup.areaIds[0]).pattern, !!api_get(dup.areaIds[0]).tables['inputs.used_house.station_image']];

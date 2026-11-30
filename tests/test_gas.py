@@ -387,4 +387,7 @@ def test_station_pattern():
     assert r["down"][0] == 0 and r["down"][1] and r["down"][2]   # 下落(マイナス)の価格推移も入力でき、LPに「下落」と出る
     assert r["labels"] == [True] * 5   # 長い地域名(広島市東区)のグラフのラベルが切れない
     assert r["chartFit"] == [True] * 6   # 長い区分名・系列名・地域名のグラフのラベルが切れない/重ならない
+    assert r["multiCreate"] == [3, "上田市,東御市,小諸市", True] and r["tooMany"]   # 複数の市区町村を一緒に選んで作成(重複は除く・10個まで)
+    assert r["merged"] == [True, 1, 1, 2, True, True, True, True, "station", True]   # 合算: LPは1つ(項目は1セット)・地図は1つで全部の市区町村・世帯数/地域名は「上田市・東御市」・パターンも引き継ぐ
+    assert r["mergedStatus"] == [True, 0, True] and r["mergedNoHh"] and r["mergedDup"]   # 2つ目以降のエリアは入力不要/複製でも合算のまま
     assert r["std"] == 300 and r["denied"]

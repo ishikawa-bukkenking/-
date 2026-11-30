@@ -208,13 +208,14 @@ function resolveImages_(cfg) {
 }
 
 /** エリア(保存データ) → { model, report, html, checks } */
-function buildArea_(areaId, skipHtml) {
+function buildArea_(areaId, skipHtml, displayCity) {
   var a = areaById_(areaId);
   if (!a) throw new Error('エリアが見つかりません。');
   var c = companyById_(a.companyId), settings = readSettings_(), ss = ss_();
   var vals = Object.assign({}, a.values, { company: c ? c.name : '', prefecture: a.values.prefecture || a.pref, city: a.values.city || a.city });
   var cfg = valuesToConfig_(vals, todayIso_());
   cfg.options = settings.opts;
+  if (displayCity) cfg.display_city = displayCity;   // 複数エリアを合算するとき、文章の地域名
   cfg.franchise_off = parseOff_(vals['fr.off']);
   cfg.inputs.listings_source = sourcesText_(srcSelected_(vals));   // 土地・中古・新築の出典(入力画面のチェックで選んだ参照元)
   TABLE_KEYS_.forEach(function (k) {
@@ -234,12 +235,31 @@ function buildArea_(areaId, skipHtml) {
   return { model: built.model, report: built.report, html: html, checks: runChecks_(built.model, html) };
 }
 
+/**
+ * 合算パターン: 会社の複数の市区町村を、1つのエリアとして扱う。入力は1つ目のエリアだけ(年収・価格推移・物件など1セット)。
+ * 地図は全部の市区町村を強調、加盟店は全部の市区町村の分をまとめ、世帯数は入力があればその値、なければ各市区町村の合計。
+ */
+function buildMergedPage_(areas) {
+  var names = areas.map(function (x) { var v = areaById_(x.id); return (v && v.values.city) || x.city; }).filter(function (n, i, arr) { return n && arr.indexOf(n) === i; });
+  var display = names.join('・');
+  var parts = areas.map(function (x, i) { return buildArea_(x.id, true, i === 0 ? display : null); }), settings = parts[0].settings;
+  var models = parts.map(function (p) { return p.model; }), primary = models[0];
+  var multi = combineModels_(models, { cacheGet: cacheGet_, cachePut: cachePut_, fetchJson: fetchJson_ });
+  var hhs = models.map(function (m) { return m.area.households; }), entered = String((areaById_(areas[0].id).values['inputs.area.households'] || '')).trim() !== '';   // 1つ目のエリアに世帯数を入力していれば、その値
+  multi.merged = true; multi.cityModels = models; multi.hhPerCity = !entered && hhs.every(function (v) { return v != null; });
+  if (!entered && multi.hhPerCity) primary.area.households = hhs.reduce(function (s, v) { return s + v; }, 0);   // 入力が無ければ、各市区町村の世帯数の合計
+  var html = renderPage_([primary], parts[0].report, ASSETS, STYLE_CSS_, multi);
+  return { model: primary, models: [primary], report: parts[0].report, html: html, multi: multi, checks: [] };
+}
+
 /** LP用: 会社に複数のエリアがあれば、1つのページにまとめて返す(1エリア目の下に2エリア目以降を続ける) */
 function buildCompanyPage_(areaId) {
   var a = areaById_(areaId);
   if (!a) throw new Error('エリアが見つかりません。');
   var areas = listAreas_().filter(function (x) { return x.companyId === a.companyId; });
   if (areas.length < 2) return buildArea_(areaId);
+  var first = areaById_(areas[0].id);
+  if (first && first.values.merge === '1') return buildMergedPage_(areas);   // 複数エリアを1つのエリアとして合算するパターン
   var parts = areas.map(function (x) { return buildArea_(x.id, true); }), settings = parts[0].settings;
   var models = parts.map(function (p) { return p.model; });
   var report = new Report_();

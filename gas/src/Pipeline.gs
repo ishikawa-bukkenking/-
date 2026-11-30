@@ -68,10 +68,12 @@ function buildModel_(cfg, services, data) {
     if (String(e.message).indexOf('見つかりません') >= 0) throw e;
     rep.add('area.map', '対象市区町村の地図', 'missing', '', String(e.message));
   }
-  var munis = geo ? geo.count : null, neighbors = geo ? geo.neighbors : [], areaCode = geo ? geo.code : '';
+  var geoCity = city, munis = geo ? geo.count : null, neighbors = geo ? geo.neighbors : [], areaCode = geo ? geo.code : '';
+  city = cfg.display_city || city;   // 複数エリアを合算するときは、文章・グラフの地域名を「上田市・東御市」にする(地図・加盟店の選定は、実際の市区町村で行う)
+  var selCity = geoCity;
   var frNeighbors = geo ? (geo.neighborCities || geo.neighbors) : [];   // 加盟店の市単位の隣接(区は親の市)
 
-  var model = { meta: { company: cfg.company, prefecture: pref, city: city, created: created, created_display: fmtDate_(created),
+  var model = { meta: { company: cfg.company, prefecture: pref, city: city, geo_city: geoCity, merged: !!cfg.display_city, created: created, created_display: fmtDate_(created),
     generated_at: now, municipalities_in_prefecture: munis, area_code: areaCode, map_source: GEO_LICENSE_NOTE } };
 
   // --- 対象エリア ---
@@ -98,7 +100,7 @@ function buildModel_(cfg, services, data) {
     rep.add('area.franchise', '周辺加盟店', 'input', '上書き');
   } else {
     var rows = data.franchiseRows || [];
-    sel = selectFranchise_(rows, pref, city, frNeighbors, opts.franchise);
+    sel = selectFranchise_(rows, pref, selCity, frNeighbors, opts.franchise);
     rep.add('area.franchise', '周辺加盟店', rows.length ? 'auto' : 'missing', '加盟店一覧から選定', rows.length ? '' : '加盟店一覧が空です(入力システムの「加盟店」で追加)');
   }
   var off = cfg.franchise_off || [];   // 入力画面でチェックを外した加盟店(キー: 名称@市)
@@ -235,8 +237,8 @@ function buildModel_(cfg, services, data) {
   var pinLabel = String(((inputs.client || {}).pin_label) || '').trim() || '御社';   // 地図の自社ピンの名称(本社・○○店など)
   if (clientAddr) {   // 商談先は対象エリアの外にあってもよい。住所に書かれた都道府県・市区町村で確認する(書かれていなければ対象エリアとみなして補う)
     var pl = parseAddrPlace_(clientAddr), q = clientAddr;
-    if (pl.city && !pl.pref && /[町村]$/.test(pl.city) && !/郡/.test(pl.city) && clientAddr.indexOf(city) < 0) pl.city = null;   // 「栄町1-2-3」の町は丁目名であって市区町村ではない
-    if (!pl.city) { q = (pl.pref ? '' : pref) + city + clientAddr; pl = { pref: pl.pref || pref, city: city }; }
+    if (pl.city && !pl.pref && /[町村]$/.test(pl.city) && !/郡/.test(pl.city) && clientAddr.indexOf(selCity) < 0) pl.city = null;   // 「栄町1-2-3」の町は丁目名であって市区町村ではない
+    if (!pl.city) { q = (pl.pref ? '' : pref) + selCity + clientAddr; pl = { pref: pl.pref || pref, city: selCity }; }
     var cp = locate_(q, cfg.company || '御社', 'client', 0, { pref: pl.pref || null, city: pl.city }); if (cp) { cp.label = pinLabel; pins.push(cp); }
   }
   var frNoAddr = [];
@@ -324,7 +326,7 @@ function combineModels_(models, services) {
   var prefs = models.map(function (md) { return md.meta.prefecture; }).filter(function (p, i, a) { return a.indexOf(p) === i; });
   var anyOn = {}, drawn = [];
   prefs.forEach(function (pref) {
-    var cities = models.filter(function (md) { return md.meta.prefecture === pref; }).map(function (md) { return md.meta.city; });
+    var cities = models.filter(function (md) { return md.meta.prefecture === pref; }).map(function (md) { return md.meta.geo_city || md.meta.city; });
     var g;
     try { g = loadGeoMulti_(services, pref, cities); } catch (e) { multi.mapErrors.push(pref + ': ' + String(e.message || e)); return; }
     var mine = clients.filter(function (c) { return c.pref === pref; }).concat(items.filter(function (f) { return f.prefecture === pref && f.lat != null; }));

@@ -114,15 +114,28 @@ function viewList() {
   call('api_list', [], function (r) {
     var wrap = el('div', {});
     var add = el('div', { class: 'card' }, [el('h2', { text: '新しい会社を追加', style: 'margin-top:0;font-size:1.1rem' })]);
-    var c1 = el('input', { id: 'nc', placeholder: '先方の会社名(例: 株式会社○○)' }), sel = prefSelect(''), c3 = el('input', { id: 'ncity', placeholder: '最初のエリアの市区町村(例: 上田市 / 横浜市中区)' });
+    var c1 = el('input', { id: 'nc', placeholder: '先方の会社名(例: 株式会社○○)' }), sel = prefSelect(''), c3 = el('input', { id: 'ncity', placeholder: '市区町村(例: 上田市 / 横浜市中区)' });
     sel.id = 'np'; withCities(sel, c3);
     var pat = el('select', { id: 'npat' }, [el('option', { value: 'standard', text: '標準(市区町村全体の物件数)' }), el('option', { value: 'station', text: '路線・駅別の物件数あり' })]);
+    var chips = [], chipBox = el('div', { class: 'row', style: 'margin-top:8px;gap:6px' }), mergeSel = el('select', { id: 'nmerge' }, [el('option', { value: 'separate', text: 'エリアごとに分けて作る(項目ごとに各エリアを並べる)' }), el('option', { value: 'merged', text: '1つのエリアとして合算する(入力は1セット)' })]);
+    var mergeRow = el('div', { class: 'field', style: 'margin-top:10px;max-width:520px', hidden: true }, [el('label', { for: 'nmerge', text: '複数エリアの扱い' }), mergeSel, el('div', { class: 'hint', text: '「合算」は、選んだ市区町村を1つの商圏として扱います(地図・加盟店は全部まとめ、世帯数は入力または合計。年収・価格推移・物件などは1つ目のエリアに1セットだけ入力します)。' })]);
+    var drawChips = function () {
+      chipBox.replaceChildren();
+      chips.forEach(function (c, i) { var b = el('button', { type: 'button', class: 'ghost', text: c + ' ×', style: 'padding:2px 12px;min-height:32px', 'aria-label': c + 'を外す' }); b.onclick = function () { chips.splice(i, 1); drawChips(); }; chipBox.appendChild(b); });
+      mergeRow.hidden = chips.length + (c3.value.trim() && chips.indexOf(c3.value.trim()) < 0 ? 1 : 0) < 2;
+    };
+    var addCity = el('button', { type: 'button', class: 'ghost', text: '市区町村を追加' });
+    addCity.onclick = function () { var v = c3.value.trim(); if (!v) return; if (chips.indexOf(v) < 0) chips.push(v); c3.value = ''; drawChips(); c3.focus(); };
+    c3.oninput = drawChips; c3.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); addCity.onclick(); } };
     var ab = el('button', { text: '追加して入力を始める' });
     ab.onclick = function () {
-      if (!c1.value.trim() || !sel.value || !c3.value.trim()) { $('msg').textContent = '会社名・都道府県・市区町村を入力してください。'; return; }
-      call('api_create_company', [c1.value, sel.value, c3.value, pat.value], function (x) { openArea(x.areaId); });
+      if (!c1.value.trim() || !sel.value || (!c3.value.trim() && !chips.length)) { $('msg').textContent = '会社名・都道府県・市区町村を入力してください。'; return; }
+      var all = chips.slice(); if (c3.value.trim() && all.indexOf(c3.value.trim()) < 0) all.unshift(c3.value.trim());   // 入力欄に書いたままの市区町村も含める
+      call('api_create_company', [c1.value, sel.value, all[0], pat.value, all.slice(1), mergeSel.value === 'merged'], function (x) { openArea(x.areaId); });
     };
     add.appendChild(el('div', { class: 'row' }, [el('div', { class: 'grow' }, [c1]), el('div', { style: 'width:150px;flex:none' }, [sel]), el('div', { class: 'grow' }, [c3]), ab]));
+    add.appendChild(el('div', { class: 'row', style: 'margin-top:8px' }, [addCity, el('span', { class: 'note', text: '複数のエリアを一緒に作るときは、市区町村を入力して「市区町村を追加」(同じ都道府県で最大10個)' })]));
+    add.appendChild(chipBox); add.appendChild(mergeRow);
     add.appendChild(el('div', { class: 'field', style: 'margin-top:10px;max-width:420px' }, [el('label', { for: 'npat', text: 'LPのパターン' }), pat, el('div', { class: 'hint', text: '「路線・駅別」は、物件数を路線・駅ごとに入力して載せるパターンです(物件数は路線・駅の合計になります)。会社ごとに決まります。' })]));
     add.appendChild(el('p', { id: 'msg', class: 'msg' }));
     wrap.appendChild(add);
@@ -634,12 +647,20 @@ function viewEdit(id, note) {
     if (r.siblings && r.siblings.length > 1) top.appendChild(el('p', { class: 'note', style: 'margin:8px 0 0', text: r.primary ? 'この会社には複数のエリアがあります。LPは会社ごとに1つで、このエリアの下に、2つ目以降のエリアの年収・価格推移などが続けて表示されます。対象エリアの地図には、全エリアが表示されます。' : 'これは会社の2つ目以降のエリアです。LPでは、1つ目のエリアの下に続けて表示されます(上のLPのURLは、会社共通です)。' }));
     var rot = el('button', { class: 'ghost', text: 'URLを作り直す' }); armed(rot, '旧URLが無効になります。もう一度押すと実行', function () { call('api_rotate', [cur], function (x) { openArea(x.id); }); });
     acts.appendChild(rot); acts.appendChild(el('span', { class: 'note', text: '入力は自動で保存されます。' }));
+    var mcNode = null;
+    if (r.merged) {   // 合算パターン: 入力は1つ目のエリアだけ
+      var isPri = r.primaryId === r.id, pri = r.siblings.filter(function (x) { return x.id === r.primaryId; })[0];
+      var mc = el('div', { class: 'card', style: 'margin-top:12px;border-left:6px solid var(--accent)' }, [el('b', { text: '合算パターン' }), el('p', { class: 'note', style: 'margin:6px 0 0', text: isPri ? ('この会社の' + r.siblings.length + 'つのエリア(' + r.siblings.map(function (x) { return x.label; }).join('、') + ')を、1つのエリアとして合算します。年収・価格推移・物件などは、この画面に1セットだけ入力します。') : 'このエリアは、1つ目のエリア「' + (pri ? pri.label : '') + '」と合算されます。入力は1つ目のエリアで行うので、ここでの入力は不要です。' })]);
+      if (!isPri) { var go = el('button', { text: '入力する1つ目のエリアを開く', style: 'margin-top:10px' }); go.onclick = function () { flushNow(function () { openArea(r.primaryId); }); }; mc.appendChild(go); }
+      if (!isPri) { $('main').replaceChildren(top, mc); loadStatus(); return; }
+      mcNode = mc;
+    }
     var wrap = el('div', {}), sec = null, body = null;
     meta.forEach(function (f) {
       if (f.h) { sec = el('details', { class: 'sec' }); sec.appendChild(el('summary', {}, [el('span', { text: f.h }), el('span', { class: 'cnt' })])); body = el('div', { class: 'body' }); sec.appendChild(body); wrap.appendChild(sec); }
       else if (body) body.appendChild(fieldView(f));
     });
-    $('main').replaceChildren(top, wrap); applyGroups(); loadStatus();
+    $('main').replaceChildren.apply($('main'), [top].concat(mcNode ? [mcNode] : [], [wrap])); applyGroups(); loadStatus();
     document.querySelectorAll('details.sec').forEach(function (d, i) { d.open = i < 2 || !!d.querySelector('.field.need'); });
   });
 }
