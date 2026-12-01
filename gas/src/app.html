@@ -116,7 +116,7 @@ function viewList() {
     var add = el('div', { class: 'card' }, [el('h2', { text: '新しい会社を追加', style: 'margin-top:0;font-size:1.1rem' })]);
     var c1 = el('input', { id: 'nc', placeholder: '先方の会社名(例: 株式会社○○)' }), sel = prefSelect(''), c3 = el('input', { id: 'ncity', placeholder: '市区町村(例: 上田市 / 横浜市中区)' });
     sel.id = 'np'; withCities(sel, c3);
-    var pat = el('select', { id: 'npat' }, [el('option', { value: 'standard', text: '標準(今までどおり)' }), el('option', { value: 'station', text: '都会(路線・駅別の物件数)' }), el('option', { value: 'rural', text: '田舎(エリア・物件数・検索ボリュームだけ)' })]);
+    var pat = el('select', { id: 'npat' }, [el('option', { value: 'standard', text: '標準' }), el('option', { value: 'station', text: '都会(路線・駅別の物件数)' }), el('option', { value: 'rural', text: '田舎(エリア・物件数・検索ボリュームだけ)' })]);
     var chips = [], chipBox = el('div', { class: 'row', style: 'margin-top:8px;gap:6px' }), mergeSel = el('select', { id: 'nmerge' }, [el('option', { value: 'separate', text: 'エリアごとに分けて作る(項目ごとに各エリアを並べる)' }), el('option', { value: 'merged', text: '1つのエリアとして合算する(入力は1セット)' })]);
     var mergeRow = el('div', { class: 'field', style: 'margin-top:10px;max-width:520px', hidden: true }, [el('label', { for: 'nmerge', text: '複数エリアの扱い' }), mergeSel, el('div', { class: 'hint', text: '「合算」は、選んだ市区町村を1つの商圏として扱います(地図・加盟店は全部まとめ、世帯数は入力または合計。年収・価格推移・物件などは1つ目のエリアに1セットだけ入力します)。' })]);
     var drawChips = function () {
@@ -136,7 +136,7 @@ function viewList() {
     add.appendChild(el('div', { class: 'row' }, [el('div', { class: 'grow' }, [c1]), el('div', { style: 'width:150px;flex:none' }, [sel]), el('div', { class: 'grow' }, [c3]), ab]));
     add.appendChild(el('div', { class: 'row', style: 'margin-top:8px' }, [addCity, el('span', { class: 'note', text: '複数のエリアを一緒に作るときは、市区町村を入力して「市区町村を追加」(同じ都道府県で最大10個)' })]));
     add.appendChild(chipBox); add.appendChild(mergeRow);
-    add.appendChild(el('div', { class: 'field', style: 'margin-top:10px;max-width:420px' }, [el('label', { for: 'npat', text: 'LPのパターン' }), pat, el('div', { class: 'hint', text: '標準: 今までのLP。都会: 物件数を路線・駅ごとに入力して載せるLP(物件数は路線・駅の合計)。田舎: 対象エリア・物件数・検索ボリュームだけを載せるLP(年収・価格推移・相場などは入力不要)。会社ごとに決まります。' })]));
+    add.appendChild(el('div', { class: 'field', style: 'margin-top:10px;max-width:420px' }, [el('label', { for: 'npat', text: 'LPのパターン' }), pat, el('div', { class: 'hint', text: '標準: 年収・価格推移・各物件種別・まとめなど一通りを載せるLP。都会: 物件数を路線・駅ごとに入力して載せるLP(物件数は路線・駅の合計)。田舎: 対象エリア・物件数・検索ボリュームだけを載せるLP(年収・価格推移・相場などは入力不要)。会社ごとに決まります。' })]));
     add.appendChild(el('p', { id: 'msg', class: 'msg' }));
     wrap.appendChild(add);
     if (!r.hasUrl) wrap.appendChild(el('div', { class: 'card' }, [el('p', { class: 'msg', text: 'LPのURLを作れません。ウェブアプリとしてデプロイしたあと、「設定」の「LPの公開URL」を入力してください。' })]));
