@@ -182,6 +182,12 @@ const r = vm.runInContext(`(function () {
   api_save(odr, { 'lp.order': JSON.stringify(['summary', 'counts', 'search']), 'inputs.used_house.price_man': '3000', 'inputs.used_house.listings': '5' });
   var hr = buildArea_(odr).html;
   r.lpOrderRural = [hr.indexOf('id="summary"') < hr.indexOf('id="counts"') && hr.indexOf('id="counts"') < hr.indexOf('id="search"'), navIds(hr)];
+  // 拡大した地図: 選んだ市区町村とその隣だけを切り抜かず、四角い範囲の中の周りの市町村も描く
+  var gm = loadGeoMulti_({ cacheGet: function () { return null; }, cachePut: function () {}, fetchJson: fetchJson_ }, '長野県', ['上田市', '東御市']);
+  var Pn = buildPrefecture_('長野県', fetchJson_(GEO_URL_.replace('{code}', '20'))), nbN = ['上田市', '東御市'];
+  nbN.forEach(function (n) { neighborsOf_(Pn, n).forEach(function (x) { if (nbN.indexOf(x) < 0) nbN.push(x); }); });
+  var zPaths = (gm.zsvg.match(/<path /g) || []).length, vb = gm.zsvg.match(/viewBox="0 0 ([0-9.]+) ([0-9.]+)"/);
+  r.zoomMap = [zPaths > nbN.length, gm.zsvg.indexOf('class="map-target"') > 0, Number(vb[2]) / Number(vb[1]) < 1.6, (gm.zsvg.match(/class="map-sub"/g) || []).length > 3];
   // 路線・駅版の会社に追加したエリアも同じパターン/会社の複製も引き継ぐ
   var a2 = api_add_area(stn.companyId, '長野県', '東御市').areaId, dup = api_duplicate_company(stn.companyId, '複製');
   r.inherit = [api_get(a2).pattern, api_get(dup.areaIds[0]).pattern, !!api_get(dup.areaIds[0]).tables['inputs.used_house.station_image']];

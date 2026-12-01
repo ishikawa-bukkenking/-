@@ -117,8 +117,14 @@ function renderMapSvg_(P, target, focus) {   // target: 強調する市区町村
     if (p[0] < lon0) lon0 = p[0]; if (p[0] > lon1) lon1 = p[0];
     if (p[1] < lat0) lat0 = p[1]; if (p[1] > lat1) lat1 = p[1];
   }); });
+  if (focus) {   // 拡大図: 選んだ市区町村とその隣を囲む四角い範囲(余白つき)を、周りの市町村も含めて描く(隣だけを切り抜くと、輪郭がギザギザの不自然な形になる)
+    var padLon = Math.max((lon1 - lon0) * 0.14, 0.03), padLat = Math.max((lat1 - lat0) * 0.14, 0.025);
+    lon0 -= padLon; lon1 += padLon; lat0 -= padLat; lat1 += padLat;
+    var inWin = function (r) { var a = Infinity, b = -Infinity, c = Infinity, d = -Infinity; r.poly[0].forEach(function (p) { if (p[0] < a) a = p[0]; if (p[0] > b) b = p[0]; if (p[1] < c) c = p[1]; if (p[1] > d) d = p[1]; }); return !(b < lon0 || a > lon1 || d < lat0 || c > lat1); };
+    keep = rings.filter(function (r) { return T.indexOf(r.name) >= 0 || inWin(r); });
+  }
   var k = Math.cos((lat0 + lat1) / 2 * Math.PI / 180);
-  var wDeg = (lon1 - lon0) * k, hDeg = lat1 - lat0, pad = 8;
+  var wDeg = (lon1 - lon0) * k, hDeg = lat1 - lat0, pad = focus ? 0 : 8;
   var scale = (width - 2 * pad) / wDeg;
   var height = Math.floor(hDeg * scale + 2 * pad);
   function pt(x, y) { return ((x - lon0) * k * scale + pad).toFixed(1) + ',' + ((lat1 - y) * scale + pad).toFixed(1); }
@@ -139,10 +145,15 @@ function renderMapSvg_(P, target, focus) {   // target: 強調する市区町村
     var t = cxT !== null ? pt(cxT, cyT).split(',') : ['0', '0'];
     tlabels.push({ name: name, x: parseFloat(t[0]), y: parseFloat(t[1]) });
   });
-  if (focus) {   // 拡大図では、周りの市町村名も小さく添える
-    var big = {};
+  if (focus) {   // 拡大図では、周りの市町村名も小さく添える(範囲の中にあるものだけ。重ならないよう、大きい市町村から置く)
+    var big = {}, placed = tlabels.map(function (t) { return [t.x, t.y]; });
     keep.forEach(function (r) { if (T.indexOf(r.name) < 0 && (!big[r.name] || r.area > big[r.name].area)) big[r.name] = r; });
-    Object.keys(big).forEach(function (n) { var q = pt(big[n].cx, big[n].cy).split(','); lab += '<text class="map-sub" x="' + q[0] + '" y="' + q[1] + '" text-anchor="middle">' + esc_(n) + '</text>'; });
+    Object.keys(big).sort(function (a, b) { return big[b].area - big[a].area; }).forEach(function (n) {
+      var q = pt(big[n].cx, big[n].cy).split(','), x = parseFloat(q[0]), y = parseFloat(q[1]), w = String(n).length * 5 + 6;
+      if (x < w / 2 + 2 || x > width - w / 2 - 2 || y < 8 || y > height - 4) return;   // 範囲の端で切れる名前は出さない
+      if (placed.some(function (p) { return Math.abs(p[0] - x) < w + 12 && Math.abs(p[1] - y) < 12; })) return;   // 他の名前と重なるものは出さない
+      placed.push([x, y]); lab += '<text class="map-sub" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="middle">' + esc_(n) + '</text>';
+    });
   }
   var svg = '<svg class="area-map" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="' +
     esc_(P.pref) + 'の地図。' + esc_(T.join('・')) + 'を強調表示"><g class="map-other">' + other.join('') + '</g><g class="map-target">' + tgt.join('') + '</g>' + lab + '</svg>';

@@ -398,4 +398,5 @@ def test_station_pattern():
     assert o[1] == "summary:02,search:03,land:04,income:05,trend:06,used_house:07,used_mansion:08,new_house:09" and o[2:5] == [0, 1, 1]   # 並び替え: 指定した順→指定外は元の順で後ろ。番号も振り直す/不正な指定は保存しない
     assert o[5] == "top,area,income,trend,land,used_house,used_mansion,new_house,search,summary,point,competitors" and o[6] == "top,area,summary,search,land,income,trend,used_house,used_mansion,new_house,point,competitors" and o[7]
     assert r["lpOrderReset"] and r["lpOrderMulti"] == [True, True] and r["lpOrderRural"] == [True, "top,area,summary,counts,search,point"]   # 空で既定に戻る/複数エリア・田舎でも並び替えできる
+    assert r["zoomMap"] == [True] * 4   # 拡大した地図は、周りの市町村も含めた四角い範囲(隣だけを切り抜かない)
     assert r["std"] == 300 and r["denied"]
