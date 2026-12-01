@@ -3,6 +3,36 @@
 var TOC_ = [['area', '対象エリア'], ['income', '年収'], ['trend', '価格推移'], ['land', '土地'], ['used_house', '中古戸建て'],
   ['used_mansion', '中古マンション'], ['new_house', '新築戸建て'], ['counts', '物件数'], ['search', '検索ボリューム'], ['summary', 'まとめ'], ['point', 'POINT'], ['competitors', '近隣HP']];
 
+/** 並び順の指定(order)に従って、ids を並べ替える。指定に無いものは、もとの順で後ろに付ける */
+function applyOrder_(ids, order) {
+  if (!order || !order.length) return ids.slice();
+  var out = [];
+  order.forEach(function (k) { if (ids.indexOf(k) >= 0 && out.indexOf(k) < 0) out.push(k); });
+  ids.forEach(function (k) { if (out.indexOf(k) < 0) out.push(k); });
+  return out;
+}
+
+/** 目次(toc)の、動かせる項目だけを、指定の並び順に並べ替える(他の項目の位置は変えない) */
+function reorderToc_(toc, order) {
+  if (!order || !order.length) return toc;
+  var movable = toc.filter(function (x) { return LP_MOVABLE_.indexOf(x[0]) >= 0; }), ids = applyOrder_(movable.map(function (x) { return x[0]; }), order), i = 0;
+  return toc.map(function (x) { if (LP_MOVABLE_.indexOf(x[0]) < 0) return x; var id = ids[i++]; return movable.filter(function (m) { return m[0] === id; })[0]; });
+}
+/** h の start 以降(番号つきのセクション)を、order の順に並べ替え、番号(sec-no)と交互の背景(alt)を振り直す。並べたセクションの数を返す */
+function reorderSections_(h, start, order, n0) {
+  var seg = h.splice(start), idOf = function (s) { var m = String(s).match(/^<section class="[^"]*" id="([a-z_]+)"/); return m ? m[1] : ''; };
+  var ids = applyOrder_(seg.map(idOf).filter(function (x) { return x; }), order), byId = {}, rest = [];
+  seg.forEach(function (s) { var id = idOf(s); if (id && !byId[id]) byId[id] = s; else rest.push(s); });
+  var num = n0;
+  ids.forEach(function (id) {
+    num++;
+    var s = byId[id].replace(/(<p class="sec-no">)\d+(　)/, '$1' + ('0' + num).slice(-2) + '$2').replace(/^<section class="sec( alt)?/, '<section class="sec' + (num % 2 === 0 ? ' alt' : ''));
+    h.push(s);
+  });
+  rest.forEach(function (s) { h.push(s); });
+  return ids.length;
+}
+
 function slot_(label, keys) {
   return '<div class="slot" role="note"><b>未入力: ' + esc_(label) + '</b>入力システムで入力してください: ' +
     keys.map(function (k) { return '<code>' + esc_(k) + '</code>'; }).join(' / ') + '</div>';
@@ -100,7 +130,7 @@ function typeCard_(title, sec, rows) {
  * cap: エリアごとに作ったセクションHTMLの配列。見出し(連番・項目名)は項目ごとに1回、各エリアの内容は市名のタグを付けて続ける
  */
 function groupAreaSections_(cap, models, N) {
-  var ORDER = ['income', 'trend', 'land', 'used_house', 'used_mansion', 'new_house', 'counts', 'search', 'summary'], by = {};
+  var ORDER = applyOrder_(['income', 'trend', 'land', 'used_house', 'used_mansion', 'new_house', 'counts', 'search', 'summary'], models[0].lp_order), by = {};   // 並び順は、1つ目のエリアの設定
   cap.forEach(function (arr, mi) {
     arr.forEach(function (sec) {
       var m = String(sec).match(/^<section class="[^"]*" id="([a-z_]+)(?:-\d+)?"><div class="wrap rv"><p class="sec-no">([^<]*)<\/p>([\s\S]*)<\/div><\/section>$/);
@@ -159,6 +189,7 @@ function renderPage_(models, report, assets, styleCss, multi) {
       return ['income', 'trend', 'land', 'used_house', 'used_mansion', 'new_house', 'search', 'summary'].indexOf(x[0]) >= 0 && models.some(function (md) { var v = md.visible || {}; return v[x[0]] !== false && (x[0] !== 'trend' || !md.price_trend.hidden); });
     })).concat([['point', 'POINT'], ['competitors', '近隣HP']])
     : [['top', '表紙']].concat(TOC_.filter(function (x) { var v = model.visible || {}; return x[0] !== 'counts' && (trendOn || x[0] !== 'trend') && v[x[0]] !== false && (x[0] !== 'summary' || ['land', 'used_house', 'used_mansion', 'new_house'].some(function (k) { return v[k] !== false; })); }));
+  toc = reorderToc_(toc, model.lp_order);   // 目次も、指定した並び順に
   var n = 0, N = function () { n++; return ('0' + n).slice(-2); };
   var alt = function () { return (n + 1) % 2 === 0 ? ' alt' : ''; };   // 次の連番が偶数なら薄いグレーの背景(非表示のセクションがあっても交互になる)
   var h = [];
@@ -188,7 +219,7 @@ function renderPage_(models, report, assets, styleCss, multi) {
     }).join('') + '</ul>' : '<p class="empty">表示する加盟店がありません</p>') + '</div>' +
     '</div></section>');   // 世帯数の出典の行(日付・総務省統計局)はLPに出さない
   }
-  var mainH = h, cap = [], n0 = n;   // 複数エリアは、エリアごとに作ってから項目ごとにまとめる
+  var mainH = h, cap = [], n0 = n, secStart = h.length;   // 複数エリアは、エリアごとに作ってから項目ごとにまとめる
   models.forEach(function (model, mi) {
     if (many) h = [];
   var m = model.meta, a = model.area, inc = model.income, tr = model.price_trend, land = model.land, kw = model.keywords,
@@ -280,6 +311,7 @@ function renderPage_(models, report, assets, styleCss, multi) {
     if (many) { cap[mi] = h; h = mainH; }
   });
   if (many) { n = n0; h.push(groupAreaSections_(cap, models, N)); }
+  else if (model.lp_order && model.lp_order.length) n = n0 + reorderSections_(h, secStart, model.lp_order, n0);   // 指定した並び順に並べ替え、ページ番号を振り直す
   h.push('</main>');
   // point(複数エリアのときは、全エリアの物件総数の合計から求める)
   var pointRounded = many ? (multi && multi.pointRounded != null ? multi.pointRounded : null) : t.point_listings_rounded;

@@ -303,7 +303,7 @@ function stationEditor(t, onChange) {
   var get = function () { return { caption: t.caption || '', lines: rows.map(function (o) { return o.a.value; }), rows: rows.map(function (o) { var f1 = o.b.value.trim(), f2 = o.b2.value.trim(); return f2 ? (f1 ? f1 + '〜' + f2 : f2) : f1; }), cells: rows.map(function (o) { return [o.c.value]; }) }; };
   return { node: tb, add: add, get: get };
 }
-var stnFields = {}, prevs = {};
+var stnFields = {}, prevs = {}, curPattern = 'standard';
 /** 保存した路線・駅を反映した、他の種別の表を画面にも出す */
 function syncStn(synced) {
   var n = 0;
@@ -567,13 +567,39 @@ function kwListField(f) {
   wrap.appendChild(box); wrap.appendChild(add);
   return wrap;
 }
+/* LPのセクションの並び順: 「↑」「↓」で並び替える(会社に1つ。1つ目のエリアで設定) */
+var LP_LABELS = { income: '年収', trend: '価格推移', land: '土地', used_house: '中古戸建て', used_mansion: '中古マンション', new_house: '新築戸建て', counts: '物件数', search: '検索ボリューム', summary: '物件総数・売却相場まとめ' };
+function lpOrderField(f) {
+  var wrap = el('div', { class: 'field', 'data-k': f.k, 'data-req': '0', 'data-grp': '' }), box = el('ol', { class: 'lpo', style: 'padding-left:0;list-style:none;margin:8px 0' });
+  var base = curPattern === 'rural' ? ['counts', 'search', 'summary'] : ['income', 'trend', 'land', 'used_house', 'used_mansion', 'new_house', 'search', 'summary'], order = [];
+  try { order = JSON.parse(vals[f.k] || '[]'); } catch (e) { order = []; }
+  order = order.filter(function (x, i) { return base.indexOf(x) >= 0 && order.indexOf(x) === i; });
+  base.forEach(function (x) { if (order.indexOf(x) < 0) order.push(x); });
+  wrap.appendChild(el('label', { text: f.l })); if (f.d) wrap.appendChild(el('div', { class: 'hint', text: f.d }));
+  var draw = function () {
+    box.replaceChildren();
+    order.forEach(function (id, i) {
+      var up = el('button', { type: 'button', class: 'ghost', text: '↑', 'aria-label': LP_LABELS[id] + 'を上へ', style: 'padding:2px 12px;min-height:34px' }), dn = el('button', { type: 'button', class: 'ghost', text: '↓', 'aria-label': LP_LABELS[id] + 'を下へ', style: 'padding:2px 12px;min-height:34px' });
+      up.disabled = i === 0; dn.disabled = i === order.length - 1;
+      up.onclick = function () { var t = order[i - 1]; order[i - 1] = id; order[i] = t; save(); draw(); };
+      dn.onclick = function () { var t = order[i + 1]; order[i + 1] = id; order[i] = t; save(); draw(); };
+      box.appendChild(el('li', { class: 'row', style: 'align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)' }, [el('b', { text: String(i + 1), style: 'width:1.6em;text-align:right' }), el('span', { text: LP_LABELS[id], style: 'flex:1' }), up, dn]));
+    });
+  };
+  var save = function () { var same = order.join() === base.join(); markDirty(f.k, same ? '' : JSON.stringify(order)); };   // 既定の並びなら、保存しない(空に戻す)
+  var reset = el('button', { type: 'button', class: 'ghost', text: '標準の並びに戻す' });
+  reset.onclick = function () { order = base.slice(); save(); draw(); };
+  draw(); wrap.appendChild(box); wrap.appendChild(reset);
+  return wrap;
+}
 function fieldView(f) {
+  if (f.t === 'lporder') return lpOrderField(f);
   if (f.t === 'kwlist') return kwListField(f);
   if (f.t === 'stations') return stationField(f);
   if (f.t === 'frpick') return frPick(f);
   if (f.t === 'suumo') return suumoPick(f);
   if (f.t === 'srcpick') return srcPick(f);
-  if (f.t && ['text', 'num', 'pct1', 'date', 'list', 'image', 'bool', 'frpick', 'srcpick', 'suumo', 'stations', 'kwlist'].indexOf(f.t) < 0) {   // この画面が知らない種類の項目(画面が古い)は、入力欄にせず再読み込みを案内する
+  if (f.t && ['text', 'num', 'pct1', 'date', 'list', 'image', 'bool', 'frpick', 'srcpick', 'suumo', 'stations', 'kwlist', 'lporder'].indexOf(f.t) < 0) {   // この画面が知らない種類の項目(画面が古い)は、入力欄にせず再読み込みを案内する
     return el('div', { class: 'field', 'data-k': f.k, 'data-req': '0' }, [el('label', { text: f.l }), el('p', { class: 'msg', text: 'この項目は、画面が古いため表示できません。ページを再読み込みしてください。' })]);
   }
   var wrap = el('div', { class: 'field', 'data-k': f.k, 'data-req': f.req ? '1' : '0', 'data-grp': f.grp || '' });
@@ -628,7 +654,7 @@ function fieldView(f) {
 }
 function viewEdit(id, note) {
   call('api_get', [id], function (r) {
-    cur = r.id; meta = r.fields; vals = r.values; dirty = {}; imgs = r.images || {}; autoHouseholds = r.autoHouseholds; lastImg = null; tables = r.tables || {}; prevs = r.prevs || {}; aiReady = !!r.aiReady;
+    curPattern = r.pattern; cur = r.id; meta = r.fields; vals = r.values; dirty = {}; imgs = r.images || {}; autoHouseholds = r.autoHouseholds; lastImg = null; tables = r.tables || {}; prevs = r.prevs || {}; aiReady = !!r.aiReady;
     chrome(r.company.name + '　' + (vals.city || '') + (r.pattern === 'station' ? '　[都会:路線・駅別]' : r.pattern === 'rural' ? '　[田舎]' : ''), true);
     if (note) setSaved(note);
     var top = el('div', { class: 'card' }, [
@@ -648,6 +674,11 @@ function viewEdit(id, note) {
     var rot = el('button', { class: 'ghost', text: 'URLを作り直す' }); armed(rot, '旧URLが無効になります。もう一度押すと実行', function () { call('api_rotate', [cur], function (x) { openArea(x.id); }); });
     acts.appendChild(rot); acts.appendChild(el('span', { class: 'note', text: '入力は自動で保存されます。' }));
     var mcNode = null;
+    if (!r.merged && r.siblings.length > 1 && r.primaryId !== r.id) {   // エリアごとに分ける場合: 加盟店の選択・LPの並び順は、1つ目のエリアで行う
+      var pri2 = r.siblings.filter(function (x) { return x.id === r.primaryId; })[0], go2 = el('button', { class: 'ghost', text: '1つ目のエリアを開く', style: 'margin-left:10px;padding:4px 14px;min-height:36px' });
+      go2.onclick = function () { flushNow(function () { openArea(r.primaryId); }); };
+      mcNode = el('div', { class: 'card', style: 'margin-top:12px' }, [el('span', { class: 'note', text: '表示する加盟店の選択と、LPの並び順は、会社に1つです。1つ目のエリア「' + (pri2 ? pri2.label : '') + '」で設定します。' }), go2]);
+    }
     if (r.merged) {   // 合算パターン: 入力は1つ目のエリアだけ
       var isPri = r.primaryId === r.id, pri = r.siblings.filter(function (x) { return x.id === r.primaryId; })[0];
       var mc = el('div', { class: 'card', style: 'margin-top:12px;border-left:6px solid var(--accent)' }, [el('b', { text: '合算パターン' }), el('p', { class: 'note', style: 'margin:6px 0 0', text: isPri ? ('この会社の' + r.siblings.length + 'つのエリア(' + r.siblings.map(function (x) { return x.label; }).join('、') + ')を、1つのエリアとして合算します。年収・価格推移・物件などは、この画面に1セットだけ入力します。') : 'このエリアは、1つ目のエリア「' + (pri ? pri.label : '') + '」と合算されます。入力は1つ目のエリアで行うので、ここでの入力は不要です。' })]);

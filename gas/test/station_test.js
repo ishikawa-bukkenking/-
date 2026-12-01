@@ -154,6 +154,34 @@ const r = vm.runInContext(`(function () {
   r.ruralHide = buildArea_(ru).html.replace(/<[^>]+>/g, ' ').indexOf('新築戸建ての物件数') < 0;
   var rmg = api_create_company('株式会社田舎合算', '長野県', '上田市', 'rural', ['東御市'], false);
   r.ruralMulti = [api_get(rmg.areaIds[1]).pattern, (doGet({ parameter: { id: rmg.areaId } }).html.match(/id="counts/g) || []).length];
+  // 加盟店の選択は会社に1つ(1つ目のエリアで選ぶ)。2つ目以降のエリアには出さない
+  var fc = api_create_company('株式会社加盟店', '長野県', '上田市', '', ['東御市'], false), fp = api_franchise_pick(fc.areaIds[1]);
+  var fkeys = fp.items.map(function (x) { return x.key; }), fOne = fp.items[0];
+  api_set_franchise_off(fc.areaIds[1], [fOne.key]);   // 2つ目のエリアから操作しても、1つ目のエリアに保存される
+  var fvals = [areaById_(fc.areaIds[0]).values['fr.off'], areaById_(fc.areaIds[1]).values['fr.off']];
+  var fp2 = api_franchise_pick(fc.areaIds[0]), flp = doGet({ parameter: { id: fc.areaIds[0] } }).html;
+  var fnon = api_get(fc.areaIds[1]).fields.map(function (f) { return f.k || ''; }), fpri = api_get(fc.areaIds[0]).fields.map(function (f) { return f.k || ''; });
+  r.frCompany = [fp.primaryId === fc.areaIds[0], fkeys.length > 5, fvals[0] === JSON.stringify([fOne.key]) && fvals[1] === undefined, fp2.items.filter(function (x) { return !x.on; }).length, flp.indexOf(fOne.name + '様') < 0, fnon.indexOf('fr.pick') < 0 && fnon.indexOf('lp.order') < 0, fpri.indexOf('fr.pick') >= 0 && fpri.indexOf('lp.order') >= 0, fp.items.length === fp2.items.length];
+  // LPのセクションの並び順(並び替え)
+  var od = api_create_company('株式会社並び', '長野県', '上田市', '').areaId;
+  api_save(od, { 'inputs.income.city_avg_man': '500', 'inputs.income.prefecture_avg_man': '486', 'inputs.income.national_avg_man': '503', 'inputs.income.rank_in_prefecture': '2', 'inputs.used_house.price_man': '3000', 'inputs.used_house.listings': '50', 'inputs.land.tsubo_price_man': '25' });
+  var secNos = function (h) { var re = /id="(income|trend|land|used_house|used_mansion|new_house|search|summary)"><div class="wrap rv"><p class="sec-no">([0-9]+)　/g, m, o = []; while ((m = re.exec(h))) o.push(m[1] + ':' + m[2]); return o.join(','); };
+  var navIds = function (h) { var m = h.match(/class="i" href="#([a-z_]+)"/g) || []; return m.map(function (x) { return x.replace(/.*#/, '').replace('"', ''); }).join(','); };
+  var o0 = secNos(buildArea_(od).html), n0 = navIds(buildArea_(od).html);
+  var os = api_save(od, { 'lp.order': JSON.stringify(['summary', 'search', 'land', 'income']) });
+  var h1 = buildArea_(od).html, o1 = secNos(h1), n1 = navIds(h1);
+  var bad1 = api_save(od, { 'lp.order': '["xxx"]' }), bad2 = api_save(od, { 'lp.order': '["income","income"]' });
+  r.lpOrder = [o0, o1, Object.keys(os.errors).length, Object.keys(bad1.errors).length, Object.keys(bad2.errors).length, n0, n1, /class="sec alt" id="summary"/.test(h1) || /class="sec" id="summary"/.test(h1)];
+  api_save(od, { 'lp.order': '' });
+  r.lpOrderReset = secNos(buildArea_(od).html) === o0;
+  var od2 = api_create_company('株式会社並び複数', '長野県', '上田市', '', ['東御市'], false), od2a = od2.areaIds[0];
+  api_save(od2a, { 'lp.order': JSON.stringify(['search', 'income']) });
+  var h2 = doGet({ parameter: { id: od2a } }).html;
+  r.lpOrderMulti = [h2.indexOf('id="search"') > 0 && h2.indexOf('id="search"') < h2.indexOf('id="income"'), /id="search"><div class="wrap rv grouped"|id="search"/.test(h2)];
+  var odr = api_create_company('株式会社並び田舎', '長野県', '上田市', 'rural').areaId;
+  api_save(odr, { 'lp.order': JSON.stringify(['summary', 'counts', 'search']), 'inputs.used_house.price_man': '3000', 'inputs.used_house.listings': '5' });
+  var hr = buildArea_(odr).html;
+  r.lpOrderRural = [hr.indexOf('id="summary"') < hr.indexOf('id="counts"') && hr.indexOf('id="counts"') < hr.indexOf('id="search"'), navIds(hr)];
   // 路線・駅版の会社に追加したエリアも同じパターン/会社の複製も引き継ぐ
   var a2 = api_add_area(stn.companyId, '長野県', '東御市').areaId, dup = api_duplicate_company(stn.companyId, '複製');
   r.inherit = [api_get(a2).pattern, api_get(dup.areaIds[0]).pattern, !!api_get(dup.areaIds[0]).tables['inputs.used_house.station_image']];

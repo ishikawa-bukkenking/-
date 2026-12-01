@@ -56,6 +56,15 @@ out.mergeShown = await p.locator('#nmerge').isVisible();
 await p.selectOption('#nmerge', 'merged'); await p.click('button:has-text("追加して入力を始める")'); await p.waitForTimeout(2000);
 const lst = (await rpc('api_list')).result.companies.find(x => x.name === '株式会社複数選択');
 out.created = [lst && lst.areas.length, lst && lst.areas.map(x => x.city).sort().join(','), (await p.locator('body').innerText()).indexOf('合算パターン') >= 0];
+// 複数エリア(分ける): 2つ目のエリアには加盟店の選択・並び順が出ない。1つ目で「↓」を押すと並び順が保存される
+const two = (await rpc('api_create_company', '株式会社並び確認', '長野県', '上田市', '', ['東御市'], false)).result;
+await p.evaluate(id => { openArea(id); }, two.areaIds[1]); await p.waitForTimeout(1500);
+out.nonPrimary = [await p.locator('.field[data-k="fr.pick"]').count(), await p.locator('.field[data-k="lp.order"]').count(), (await p.locator('body').innerText()).indexOf('1つ目のエリア') >= 0];
+await p.evaluate(id => { openArea(id); }, two.areaIds[0]); await p.waitForTimeout(1500);
+await p.evaluate(() => document.querySelectorAll('details.sec').forEach(d => { d.open = true; }));
+out.priFields = [await p.locator('.field[data-k="fr.pick"]').count(), await p.locator('.field[data-k="lp.order"]').count()];
+await p.locator('.field[data-k="lp.order"] li').first().locator('button:has-text("↓")').click(); await p.waitForTimeout(1800);
+out.order = JSON.parse((await rpc('api_get', two.areaIds[0])).result.values['lp.order']).slice(0, 3);
 out.errs = errs;
 console.log(JSON.stringify(out));
 await b.close();

@@ -392,4 +392,10 @@ def test_station_pattern():
     assert r["mergedStatus"] == [True, 0, True] and r["mergedNoHh"] and r["mergedDup"]   # 2つ目以降のエリアは入力不要/複製でも合算のまま
     assert r["ruralFields"] == ["rural"] + [True] * 7   # 田舎: 物件数・相場・面積・築年数・検索キーワードなどだけ入力(年収・価格推移・坪単価・分布表は出さない)
     assert r["ruralLp"] == [0, [True] * 5, [False] * 6, True, True, True] and r["ruralHide"] and r["ruralMulti"] == ["rural", 1]   # 田舎のLP: エリア・物件数・検索ボリューム・POINTだけ/未入力は0件/複数エリアでも田舎のまま
+    assert r["frCompany"] == [True, True, True, 1, True, True, True, True]   # 加盟店の選択は会社に1つ(1つ目のエリア)。2つ目以降のエリアには出ず、そこから操作しても1つ目に保存される
+    o = r["lpOrder"]
+    assert o[0] == "income:02,trend:03,land:04,used_house:05,used_mansion:06,new_house:07,search:08,summary:09"
+    assert o[1] == "summary:02,search:03,land:04,income:05,trend:06,used_house:07,used_mansion:08,new_house:09" and o[2:5] == [0, 1, 1]   # 並び替え: 指定した順→指定外は元の順で後ろ。番号も振り直す/不正な指定は保存しない
+    assert o[5] == "top,area,income,trend,land,used_house,used_mansion,new_house,search,summary,point,competitors" and o[6] == "top,area,summary,search,land,income,trend,used_house,used_mansion,new_house,point,competitors" and o[7]
+    assert r["lpOrderReset"] and r["lpOrderMulti"] == [True, True] and r["lpOrderRural"] == [True, "top,area,summary,counts,search,point"]   # 空で既定に戻る/複数エリア・田舎でも並び替えできる
     assert r["std"] == 300 and r["denied"]

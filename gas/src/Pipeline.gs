@@ -139,6 +139,7 @@ function buildModel_(cfg, services, data) {
   // --- 物件(シートの物件データ → 手入力で上書き) ---
   var secs = cfg.sections || {}, vis = { land: secs.land !== false, used_house: secs.used_house !== false, used_mansion: secs.used_mansion !== false, new_house: secs.new_house !== false };
   model.pattern = normPattern_(cfg.pattern);
+  model.lp_order = cfg.lp_order || null;   // LPのセクションの並び(入力画面で並び替え)
   var rural = model.pattern === 'rural';   // 田舎: エリア・物件数・検索ボリューム・まとめだけ(年収・価格推移・分布表などは使わない)
   model.visible = vis;   // その地域に無い物件種別は表示しない
   var visTypes = TYPES.filter(function (t) { return vis[t]; });

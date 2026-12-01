@@ -90,8 +90,9 @@ function api_get(areaId) {
   FIELDS_.forEach(function (f) { if (f.t === 'image') images[f.k] = /^drive:/.test(a.values[f.k] || ''); });
   var siblings = listAreas_().filter(function (x) { return x.companyId === a.companyId; }).map(function (x) { return { id: x.id, label: x.pref + ' ' + x.city }; });
   var pattern = normPattern_(a.values.pattern), merged = a.values.merge === '1', primaryId = primaryAreaId_(a);
+  // 加盟店の選択・LPの並び順は、会社に1つ(1つ目のエリアで行う)。2つ目以降のエリアでは出さない
   var shown = Object.assign({}, a.values); if (!shown['kw.list']) shown['kw.list'] = JSON.stringify(kwListFromValues_(shown));   // 旧形式の入力も、一覧の形で渡す
-  return { id: a.id, company: c ? { id: c.id, name: c.name } : { id: '', name: '' }, pattern: pattern, merged: merged, primaryId: primaryId, fields: fieldsMeta_(pattern), values: shown, images: images,
+  return { id: a.id, company: c ? { id: c.id, name: c.name } : { id: '', name: '' }, pattern: pattern, merged: merged, primaryId: primaryId, fields: (primaryId === a.id ? fieldsMeta_(pattern) : pruneHeaders_(fieldsMeta_(pattern).filter(function (f) { return f.k !== 'fr.pick' && f.k !== 'lp.order'; }))), values: shown, images: images,
     tables: TABLE_KEYS_.reduce(function (o, k) { o[k] = savedTable_(a.values, k); return o; }, {}), prevs: STATION_KEYS_.reduce(function (o, k) { o[k] = !!a.values['tblprev.' + k]; return o; }, {}), aiReady: !!aiKey_(),
     autoHouseholds: a.values['auto.households'] ? Number(a.values['auto.households']) : null, hasEstat: !!st.estat,
     url: lpUrl_(st, primaryAreaId_(a)), primary: primaryAreaId_(a) === a.id, provisional: !st.url, prefectures: PREFECTURES, siblings: siblings };
@@ -266,14 +267,16 @@ function api_franchise_pick(areaId) {
   requireUser_();
   var a = areaById_(areaId);
   if (!a) throw new Error('エリアが見つかりません。');
-  return { items: franchiseCandidates_(a) };
+  return { items: franchiseCandidates_(a), primaryId: primaryAreaId_(a) };
 }
 
 /** チェックを外した加盟店(キー: 名称@市)を保存。新しく加盟店が増えたときは、既定で表示される */
 function api_set_franchise_off(areaId, offKeys) {
   requireUser_();
   var off = (Array.isArray(offKeys) ? offKeys : []).map(String).filter(function (k) { return k.length < 200; }).slice(0, 500);
-  writeAreaValues_(areaId, function (values) { if (off.length) values['fr.off'] = JSON.stringify(off); else delete values['fr.off']; });
+  var a0 = areaById_(areaId);
+  if (!a0) throw new Error('エリアが見つかりません。');
+  writeAreaValues_(primaryAreaId_(a0), function (values) { if (off.length) values['fr.off'] = JSON.stringify(off); else delete values['fr.off']; });   // 会社に1つ(1つ目のエリアに保存)
   return { ok: true, off: off.length };
 }
 

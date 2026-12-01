@@ -216,7 +216,7 @@ function buildArea_(areaId, skipHtml, displayCity) {
   var cfg = valuesToConfig_(vals, todayIso_());
   cfg.options = settings.opts;
   if (displayCity) cfg.display_city = displayCity;   // 複数エリアを合算するとき、文章の地域名
-  cfg.franchise_off = parseOff_(vals['fr.off']);
+  cfg.franchise_off = parseOff_((areaById_(primaryAreaId_(a)) || a).values['fr.off']);   // 表示する加盟店は、会社に1つ(1つ目のエリアで選ぶ)
   cfg.inputs.listings_source = sourcesText_(srcSelected_(vals));   // 土地・中古・新築の出典(入力画面のチェックで選んだ参照元)
   TABLE_KEYS_.forEach(function (k) {
     var t = savedTable_(vals, k);
@@ -348,14 +348,21 @@ function parseOff_(s) { try { var a = JSON.parse(s || '[]'); return Array.isArra
 
 /** そのエリアで表示する候補の加盟店(県内の全加盟店。同じ市区→隣接→その他の順)。チェックの状態つき */
 function franchiseCandidates_(a) {
-  var ss = ss_(), pref = a.values.prefecture || a.pref, city = a.values.city || a.city, frSh = ss.getSheetByName(SHEET_FR_);
+  // 加盟店の選択は、会社に1つ(1つ目のエリアで行う)。複数エリアのときは、全エリアの候補をまとめる(重複なし)
+  var ss = ss_(), frSh = ss.getSheetByName(SHEET_FR_), pa = areaById_(primaryAreaId_(a)) || a;
   var rows = frSh && frSh.getLastRow() > 1 ? franchiseRowsFrom_(frSh.getRange(2, 1, frSh.getLastRow() - 1, 6).getDisplayValues()) : [];
-  var neighbors = [];
-  try { var g = loadGeo_({ cacheGet: cacheGet_, cachePut: cachePut_, fetchJson: fetchJson_ }, pref, city); city = g.city; neighbors = g.neighborCities || g.neighbors; } catch (e) { /* 地図が取れなくても一覧は出す */ }
-  var off = parseOff_(a.values['fr.off']);
-  return selectFranchise_(rows, pref, city, neighbors, { all: true }).items.map(function (f) {
-    return { key: f.key, name: f.name, city: f.city, address: f.address, url: f.url, tier: f.tier, on: off.indexOf(f.key) < 0 };
+  var off = parseOff_(pa.values['fr.off']), seen = {}, out = [];
+  var areas = listAreas_().filter(function (x) { return x.companyId === a.companyId; });
+  if (!areas.length) areas = [a];
+  areas.forEach(function (x) {
+    var ar = areaById_(x.id) || x, pref = (ar.values && ar.values.prefecture) || ar.pref, city = (ar.values && ar.values.city) || ar.city, neighbors = [];
+    try { var g = loadGeo_({ cacheGet: cacheGet_, cachePut: cachePut_, fetchJson: fetchJson_ }, pref, city); city = g.city; neighbors = g.neighborCities || g.neighbors; } catch (e) { /* 地図が取れなくても一覧は出す */ }
+    selectFranchise_(rows, pref, city, neighbors, { all: true }).items.forEach(function (f) {
+      if (seen[f.key]) return; seen[f.key] = 1;
+      out.push({ key: f.key, name: f.name, city: f.city, address: f.address, url: f.url, tier: f.tier, on: off.indexOf(f.key) < 0 });
+    });
   });
+  return out;
 }
 
 // ---------- 物件データの参照元(LPの出典。REINS・SUUMO・athomeなど) ----------
