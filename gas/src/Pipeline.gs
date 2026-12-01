@@ -139,7 +139,7 @@ function buildModel_(cfg, services, data) {
   // --- 物件(シートの物件データ → 手入力で上書き) ---
   var secs = cfg.sections || {}, vis = { land: secs.land !== false, used_house: secs.used_house !== false, used_mansion: secs.used_mansion !== false, new_house: secs.new_house !== false };
   model.pattern = normPattern_(cfg.pattern);
-  var rural = model.pattern === 'rural';   // 田舎: エリア・物件数・検索ボリュームだけ(年収・価格推移・相場・分布表などは使わない)
+  var rural = model.pattern === 'rural';   // 田舎: エリア・物件数・検索ボリューム・まとめだけ(年収・価格推移・分布表などは使わない)
   model.visible = vis;   // その地域に無い物件種別は表示しない
   var visTypes = TYPES.filter(function (t) { return vis[t]; });
   var csvStats = (data.listingRows && data.listingRows.length) ? summarizeListings_(data.listingRows) : {};
@@ -272,7 +272,7 @@ function buildModel_(cfg, services, data) {
   model.area.pins = pins.map(function (x) { return { kind: x.kind, n: x.n, key: x.key, label: x.label, name: x.name, address: x.address, lat: x.lat, lng: x.lng, source: x.source, precise: x.precise, on_map: x.on_map, why: x.why }; });
   model._mapSvg = mapSvg ? addPinsToSvg_(mapSvg, pins.filter(function (x) { return x.on_map; }), mapLabels) : null;
   Object.keys(KEYS_).forEach(function (sec) { KEYS_[sec].forEach(function (k) { if (model[sec][k] === undefined) model[sec][k] = null; }); });
-  if (rural) rep.items = rep.items.filter(function (i) { return !/^(income|price_trend|land_summary|competitors|totals\.brokerage_unit|land\.(tsubo|compare)|(land|used_house|used_mansion|new_house)\.(price_man|heatmap))/.test(i.key); });   // 田舎で使わない項目は、未入力に数えない
+  if (rural) rep.items = rep.items.filter(function (i) { return !/^(income|price_trend|competitors|land\.(tsubo|compare)|(land|used_house|used_mansion|new_house)\.heatmap)/.test(i.key); });   // 田舎で使わない項目は、未入力に数えない
   return { model: model, report: rep };
 }
 

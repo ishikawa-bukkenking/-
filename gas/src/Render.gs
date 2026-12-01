@@ -154,7 +154,7 @@ function renderPage_(models, report, assets, styleCss, multi) {
     return '<span class="pill">' + esc_(p) + '　' + esc_(models.filter(function (x) { return x.meta.prefecture === p; }).map(function (x) { return x.meta.city; }).join('・')) + '</span>';
   }).join(' ');
   var rural = model.pattern === 'rural';   // 田舎: エリア・物件数・検索ボリュームだけ
-  var ruralToc = [['area', '対象エリア'], ['counts', '物件数'], ['search', '検索ボリューム'], ['point', 'POINT']];
+  var ruralToc = [['area', '対象エリア'], ['counts', '物件数'], ['search', '検索ボリューム'], ['summary', 'まとめ'], ['point', 'POINT']];
   var toc = rural ? [['top', '表紙']].concat(ruralToc.filter(function (x) { var v = model.visible || {}; return v[x[0]] !== false; })) : many ? [['top', '表紙'], ['area', '対象エリア']].concat(TOC_.filter(function (x) {
       return ['income', 'trend', 'land', 'used_house', 'used_mansion', 'new_house', 'search', 'summary'].indexOf(x[0]) >= 0 && models.some(function (md) { var v = md.visible || {}; return v[x[0]] !== false && (x[0] !== 'trend' || !md.price_trend.hidden); });
     })).concat([['point', 'POINT'], ['competitors', '近隣HP']])
@@ -267,7 +267,7 @@ function renderPage_(models, report, assets, styleCss, multi) {
     (kwMissing ? '<div style="margin-top:14px">' + slot_('検索ボリューム・クリック単価', ['月間ボリューム・CPC下限・CPC上限']) + '</div>' : '') +
     '<p class="src">（' + esc_(kw.date) + '　' + esc_(kw.source) + '）</p></div></section>');
   // 09 summary
-  if (!rural) if (vis.land || vis.used_house || vis.used_mansion || vis.new_house) h.push('<section class="sec' + alt() + '" id="' + ID('summary') + '"><div class="wrap rv"><p class="sec-no">' + N() + '　物件総数・売却相場まとめ' + SFX + '</p><h2>' +
+  if (vis.land || vis.used_house || vis.used_mansion || vis.new_house) h.push('<section class="sec' + alt() + '" id="' + ID('summary') + '"><div class="wrap rv"><p class="sec-no">' + N() + '　物件総数・売却相場まとめ' + SFX + '</p><h2>' +
     (t.listings_total != null ? '物件総数<span class="em">' + num_(t.listings_total) + '件</span>、仲介単価は約<span class="em">' + t.brokerage_unit_display_man + '万円</span>' : '物件総数・売却相場まとめ') + '</h2>' +
     '<div class="big2">' + kpi_(t.brokerage_unit_display_man, '万円', '仲介単価(約)', 'accent') + kpi_(t.listings_total, '件', '物件総数', 'accent') + '</div>' +
     (t.listings_total == null ? slot_('物件総数・仲介単価', ['4種別すべての相場と物件数(各セクションの入力)']) : '') +

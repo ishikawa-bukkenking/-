@@ -233,11 +233,11 @@ function colsFor_(key) {
 
 /** LPのパターン: 'standard'(標準) / 'station'(都会: 路線・駅別の物件数) / 'rural'(田舎: エリア・物件数・検索ボリュームだけ) */
 function normPattern_(p) { p = String(p || ''); return p === 'station' || p === 'urban' ? 'station' : p === 'rural' ? 'rural' : 'standard'; }
-/** 田舎のパターンで入力しない項目(年収・価格推移・相場・面積・築年数・分布表・比較・近隣不動産会社・SUUMO取り込み)。物件数・表示する物件種別・検索キーワードなどは入力する */
+/** 田舎のパターンで入力しない項目(年収・価格推移・坪単価・分布表・比較・近隣不動産会社)。物件数・相場・面積・築年数(まとめのページで使う)・表示する物件種別・検索キーワードなどは入力する */
 function ruralHidden_(f) {
   var k = f.k || '';
-  if (/^(inputs\.income\.|bracket_sh\.|inputs\.price_trend\.|yearly\.|show\.price_trend|compare\.|comp\.|suumo\.pick)/.test(k)) return true;
-  if (/^inputs\.(land|used_house|used_mansion|new_house)\./.test(k) && !/\.listings$/.test(k)) return true;
+  if (/^(inputs\.income\.|bracket_sh\.|inputs\.price_trend\.|yearly\.|show\.price_trend|compare\.|comp\.)/.test(k)) return true;
+  if (/^inputs\.land\.tsubo_/.test(k) || /\.(heatmap_image|station_image)$/.test(k)) return true;
   return false;
 }
 
