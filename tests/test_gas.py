@@ -390,4 +390,6 @@ def test_station_pattern():
     assert r["multiCreate"] == [3, "上田市,東御市,小諸市", True] and r["tooMany"]   # 複数の市区町村を一緒に選んで作成(重複は除く・10個まで)
     assert r["merged"] == [True, 1, 1, 2, True, True, True, True, "station", True]   # 合算: LPは1つ(項目は1セット)・地図は1つで全部の市区町村・世帯数/地域名は「上田市・東御市」・パターンも引き継ぐ
     assert r["mergedStatus"] == [True, 0, True] and r["mergedNoHh"] and r["mergedDup"]   # 2つ目以降のエリアは入力不要/複製でも合算のまま
+    assert r["ruralFields"] == ["rural"] + [True] * 7   # 田舎: 物件数・検索キーワードなどだけ入力(相場・年収・価格推移などは出さない)
+    assert r["ruralLp"] == [0, [True] * 4, [False] * 7, True, True, True] and r["ruralHide"] and r["ruralMulti"] == ["rural", 1]   # 田舎のLP: エリア・物件数・検索ボリューム・POINTだけ/未入力は0件/複数エリアでも田舎のまま
     assert r["std"] == 300 and r["denied"]

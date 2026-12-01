@@ -143,6 +143,17 @@ const r = vm.runInContext(`(function () {
   r.mergedNoHh = doGet({ parameter: { id: hhSum.areaId } }).html.indexOf('上田市・東御市を商圏に') > 0;   // 世帯数を入力していなければ、各市の合計(取得できなければ未入力)
   var dupM = api_duplicate_company(mg.companyId, '合算コピー');
   r.mergedDup = api_get(dupM.areaIds[0]).merged;
+  // 田舎パターン: エリア・物件数・検索ボリュームだけ。使わない入力は出さず、未入力にも数えない
+  var ru = api_create_company('株式会社田舎', '長野県', '上田市', 'rural').areaId, rg = api_get(ru);
+  var rk = rg.fields.filter(function (f) { return f.k; }).map(function (f) { return f.k; });
+  r.ruralFields = [rg.pattern, rk.indexOf('inputs.used_house.listings') >= 0, rk.indexOf('inputs.used_house.price_man') < 0, rk.indexOf('inputs.income.city_avg_man') < 0, rk.indexOf('yearly.0') < 0, rk.indexOf('kw.list') >= 0, rk.indexOf('inputs.client.address') >= 0, rg.fields.filter(function (f) { return f.h; }).map(function (f) { return f.h; }).join('|').indexOf('年収') < 0];
+  api_save(ru, { 'inputs.area.households': '8000', 'inputs.land.listings': '120', 'inputs.used_house.listings': '80', 'inputs.used_mansion.listings': '30', 'inputs.new_house.listings': '15', 'kw.list': JSON.stringify([{ t: '土地', on: true, v: '1000', lo: '50', hi: '80' }, { t: '空き家', on: true, v: '300', lo: '40', hi: '60' }]) });
+  var rb = buildArea_(ru), rh = rb.html, rt = rh.replace(/<[^>]+>/g, ' ').split('　').join(' ').replace(/  +/g, ' ');
+  r.ruralLp = [rb.report.missing().length, ['id="area"', 'id="counts"', 'id="search"', 'id="point"'].map(function (x) { return rh.indexOf(x) > 0; }), ['id="income"', 'id="trend"', 'id="land"', 'id="used_house"', 'id="summary"', 'id="competitors"', 'id="listings"'].map(function (x) { return rh.indexOf(x) > 0; }), rt.indexOf('上田市の物件総数は 245件') >= 0, rt.indexOf('上田市 空き家') >= 0, rh.indexOf('href="#income"') < 0 && rh.indexOf('href="#counts"') > 0];
+  api_save(ru, { 'show.new_house': '0' });
+  r.ruralHide = buildArea_(ru).html.replace(/<[^>]+>/g, ' ').indexOf('新築戸建ての物件数') < 0;
+  var rmg = api_create_company('株式会社田舎合算', '長野県', '上田市', 'rural', ['東御市'], false);
+  r.ruralMulti = [api_get(rmg.areaIds[1]).pattern, (doGet({ parameter: { id: rmg.areaId } }).html.match(/id="counts/g) || []).length];
   // 路線・駅版の会社に追加したエリアも同じパターン/会社の複製も引き継ぐ
   var a2 = api_add_area(stn.companyId, '長野県', '東御市').areaId, dup = api_duplicate_company(stn.companyId, '複製');
   r.inherit = [api_get(a2).pattern, api_get(dup.areaIds[0]).pattern, !!api_get(dup.areaIds[0]).tables['inputs.used_house.station_image']];

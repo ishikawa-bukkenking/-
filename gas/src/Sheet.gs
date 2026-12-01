@@ -170,7 +170,7 @@ function setPath_(obj, path, val) {
 /** 商談先タブの値(キー→表示文字列)を設定オブジェクトに変換する。純粋関数(テスト可) */
 function valuesToConfig_(vals, today) {
   var cfg = { inputs: {} }, sh = [], yearly = [], series = {}, compare = [], comp = [], kw = [];
-  cfg.pattern = String(vals.pattern || '') === 'station' ? 'station' : 'standard';   // LPのパターン(標準 / 路線・駅別の物件数)
+  cfg.pattern = normPattern_(vals.pattern);   // LPのパターン: 標準 / 都会(路線・駅別の物件数) / 田舎(エリア・物件数・検索ボリュームのみ)
   FIELDS_.forEach(function (f) {
     if (f.h) return;
     if (f.t === 'kwlist') return;   // 検索キーワードは下でまとめて読む
@@ -231,16 +231,27 @@ function colsFor_(key) {
   return null;
 }
 
+/** LPのパターン: 'standard'(標準) / 'station'(都会: 路線・駅別の物件数) / 'rural'(田舎: エリア・物件数・検索ボリュームだけ) */
+function normPattern_(p) { p = String(p || ''); return p === 'station' || p === 'urban' ? 'station' : p === 'rural' ? 'rural' : 'standard'; }
+/** 田舎のパターンで入力しない項目(年収・価格推移・相場・面積・築年数・分布表・比較・近隣不動産会社・SUUMO取り込み)。物件数・表示する物件種別・検索キーワードなどは入力する */
+function ruralHidden_(f) {
+  var k = f.k || '';
+  if (/^(inputs\.income\.|bracket_sh\.|inputs\.price_trend\.|yearly\.|show\.price_trend|compare\.|comp\.|suumo\.pick)/.test(k)) return true;
+  if (/^inputs\.(land|used_house|used_mansion|new_house)\./.test(k) && !/\.listings$/.test(k)) return true;
+  return false;
+}
+
 /** クライアントに渡す項目定義 */
 function fieldsMeta_(pattern) {
   var out = [];
   FIELDS_.forEach(function (f) {
     if (f.hidden) return;
-    if ((f.pat && f.pat !== pattern) || (f.np && f.np === pattern)) return;   // 路線・駅版にだけある項目 / 標準版にだけある項目
+    if ((f.pat && f.pat !== pattern) || (f.np && f.np === pattern)) return;   // 都会(路線・駅)版にだけある項目 / 標準・田舎版にだけある項目
+    if (pattern === 'rural' && !f.h && ruralHidden_(f)) return;
     if (f.h) { if (f.h !== '自動記録(編集不要)') out.push({ h: f.h.replace(/\{市\}/g, '○○市') }); return; }
     out.push({ k: f.k, l: f.l.replace('{市}', '○○市'), t: f.t || 'text', req: f.req ? 1 : 0, d: f.d || '', cols: colsFor_(f.k), grp: f.grp || '' });
   });
-  return out;
+  return out.filter(function (x, i) { return !x.h || (out[i + 1] && !out[i + 1].h); });   // 項目が1つも無くなった見出しは出さない
 }
 
 /** 値の検証。問題があればメッセージ、なければ '' */

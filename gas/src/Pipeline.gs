@@ -122,7 +122,7 @@ function buildModel_(cfg, services, data) {
   });
 
   // --- 価格推移 ---
-  var trendOn = !(cfg.sections && cfg.sections.price_trend === false);   // 価格推移を表示しない設定にできる
+  var trendOn = !(cfg.sections && cfg.sections.price_trend === false) && normPattern_(cfg.pattern) !== 'rural';   // 価格推移を表示しない設定にできる(田舎は使わない)
   var trIn = JSON.parse(JSON.stringify(inputs.price_trend || {}));
   var tr = trendView_(city, pref, trIn, opts.trend_same_threshold_pt);
   tr.hidden = !trendOn;
@@ -138,7 +138,8 @@ function buildModel_(cfg, services, data) {
 
   // --- 物件(シートの物件データ → 手入力で上書き) ---
   var secs = cfg.sections || {}, vis = { land: secs.land !== false, used_house: secs.used_house !== false, used_mansion: secs.used_mansion !== false, new_house: secs.new_house !== false };
-  model.pattern = cfg.pattern === 'station' ? 'station' : 'standard';
+  model.pattern = normPattern_(cfg.pattern);
+  var rural = model.pattern === 'rural';   // 田舎: エリア・物件数・検索ボリュームだけ(年収・価格推移・相場・分布表などは使わない)
   model.visible = vis;   // その地域に無い物件種別は表示しない
   var visTypes = TYPES.filter(function (t) { return vis[t]; });
   var csvStats = (data.listingRows && data.listingRows.length) ? summarizeListings_(data.listingRows) : {};
@@ -152,7 +153,7 @@ function buildModel_(cfg, services, data) {
     var sd = src_({ source: source, date: date }, created, rep, key); sec.source = sd[0]; sec.date = sd[1];
     model[key] = sec;
     status_(rep, key + '.price_man', label + ' 売却価格相場', sec.price_man, label + 'の入力');
-    if (cfg.pattern === 'station') {   // 路線・駅版: 物件数は路線・駅別の件数の合計
+    if (normPattern_(cfg.pattern) === 'station') {   // 都会(路線・駅別): 物件数は路線・駅別の件数の合計
       var stn = sec.stations && sec.stations.rows && sec.stations.rows.length ? sec.stations : null, anyN = stn && stn.cells.some(function (c) { return c[0] !== null; }), stotal = anyN ? tableTotal_(stn) : null;   // 件数が1つも入っていなければ物件数は未入力
       sec.stations = stn; sec.listings = stotal;
       status_(rep, key + '.stations', label + ' 路線・駅別の物件数', anyN ? stn : null, label + 'の路線・駅別の物件数(画像を貼るか、手入力)');
@@ -271,6 +272,7 @@ function buildModel_(cfg, services, data) {
   model.area.pins = pins.map(function (x) { return { kind: x.kind, n: x.n, key: x.key, label: x.label, name: x.name, address: x.address, lat: x.lat, lng: x.lng, source: x.source, precise: x.precise, on_map: x.on_map, why: x.why }; });
   model._mapSvg = mapSvg ? addPinsToSvg_(mapSvg, pins.filter(function (x) { return x.on_map; }), mapLabels) : null;
   Object.keys(KEYS_).forEach(function (sec) { KEYS_[sec].forEach(function (k) { if (model[sec][k] === undefined) model[sec][k] = null; }); });
+  if (rural) rep.items = rep.items.filter(function (i) { return !/^(income|price_trend|land_summary|competitors|totals\.brokerage_unit|land\.(tsubo|compare)|(land|used_house|used_mansion|new_house)\.(price_man|heatmap))/.test(i.key); });   // 田舎で使わない項目は、未入力に数えない
   return { model: model, report: rep };
 }
 

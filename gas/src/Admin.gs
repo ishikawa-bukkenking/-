@@ -56,7 +56,7 @@ function api_create_company(name, pref, city, pattern, extraCities, merge) {
   var cid = createCompany_(name), mergeOn = merge === true || merge === 'merged' || merge === '1', ids = [];
   cities.forEach(function (c) {
     var init = {};
-    if (pattern === 'station') init.pattern = 'station';
+    if (normPattern_(pattern) !== 'standard') init.pattern = normPattern_(pattern);
     if (mergeOn && cities.length > 1) init.merge = '1';   // 複数エリアを1つのエリアとして合算する(入力は1つ目のエリアだけ)
     ids.push(createArea_(cid, pref, c, Object.keys(init).length ? init : null));
   });
@@ -69,11 +69,11 @@ function companyMerge_(companyId) {
 function companyPattern_(companyId) {
   var first = listAreas_().filter(function (x) { return x.companyId === companyId; })[0];
   var a = first ? areaById_(first.id) : null;
-  return a && a.values.pattern === 'station' ? 'station' : 'standard';
+  return a ? normPattern_(a.values.pattern) : 'standard';
 }
 function api_add_area(companyId, pref, city) {
   requireUser_();
-  var init = {}; if (companyPattern_(companyId) === 'station') init.pattern = 'station'; if (companyMerge_(companyId)) init.merge = '1';
+  var init = {}, pt = companyPattern_(companyId); if (pt !== 'standard') init.pattern = pt; if (companyMerge_(companyId)) init.merge = '1';
   return { areaId: createArea_(companyId, pref, city, Object.keys(init).length ? init : null) };
 }
 function api_rename_company(id, name) { requireUser_(); renameCompany_(id, name); return { ok: true }; }
@@ -89,7 +89,7 @@ function api_get(areaId) {
   var c = companyById_(a.companyId), st = readSettings_(), images = {};
   FIELDS_.forEach(function (f) { if (f.t === 'image') images[f.k] = /^drive:/.test(a.values[f.k] || ''); });
   var siblings = listAreas_().filter(function (x) { return x.companyId === a.companyId; }).map(function (x) { return { id: x.id, label: x.pref + ' ' + x.city }; });
-  var pattern = a.values.pattern === 'station' ? 'station' : 'standard', merged = a.values.merge === '1', primaryId = primaryAreaId_(a);
+  var pattern = normPattern_(a.values.pattern), merged = a.values.merge === '1', primaryId = primaryAreaId_(a);
   var shown = Object.assign({}, a.values); if (!shown['kw.list']) shown['kw.list'] = JSON.stringify(kwListFromValues_(shown));   // 旧形式の入力も、一覧の形で渡す
   return { id: a.id, company: c ? { id: c.id, name: c.name } : { id: '', name: '' }, pattern: pattern, merged: merged, primaryId: primaryId, fields: fieldsMeta_(pattern), values: shown, images: images,
     tables: TABLE_KEYS_.reduce(function (o, k) { o[k] = savedTable_(a.values, k); return o; }, {}), prevs: STATION_KEYS_.reduce(function (o, k) { o[k] = !!a.values['tblprev.' + k]; return o; }, {}), aiReady: !!aiKey_(),

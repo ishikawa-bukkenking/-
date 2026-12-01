@@ -1,7 +1,7 @@
 /** モデル → LPのHTML(areasheet/render.py + templates/index.html.j2 の移植) */
 
 var TOC_ = [['area', '対象エリア'], ['income', '年収'], ['trend', '価格推移'], ['land', '土地'], ['used_house', '中古戸建て'],
-  ['used_mansion', '中古マンション'], ['new_house', '新築戸建て'], ['search', '検索ボリューム'], ['summary', 'まとめ'], ['point', 'POINT'], ['competitors', '近隣HP']];
+  ['used_mansion', '中古マンション'], ['new_house', '新築戸建て'], ['counts', '物件数'], ['search', '検索ボリューム'], ['summary', 'まとめ'], ['point', 'POINT'], ['competitors', '近隣HP']];
 
 function slot_(label, keys) {
   return '<div class="slot" role="note"><b>未入力: ' + esc_(label) + '</b>入力システムで入力してください: ' +
@@ -100,7 +100,7 @@ function typeCard_(title, sec, rows) {
  * cap: エリアごとに作ったセクションHTMLの配列。見出し(連番・項目名)は項目ごとに1回、各エリアの内容は市名のタグを付けて続ける
  */
 function groupAreaSections_(cap, models, N) {
-  var ORDER = ['income', 'trend', 'land', 'used_house', 'used_mansion', 'new_house', 'search', 'summary'], by = {};
+  var ORDER = ['income', 'trend', 'land', 'used_house', 'used_mansion', 'new_house', 'counts', 'search', 'summary'], by = {};
   cap.forEach(function (arr, mi) {
     arr.forEach(function (sec) {
       var m = String(sec).match(/^<section class="[^"]*" id="([a-z_]+)(?:-\d+)?"><div class="wrap rv"><p class="sec-no">([^<]*)<\/p>([\s\S]*)<\/div><\/section>$/);
@@ -153,10 +153,12 @@ function renderPage_(models, report, assets, styleCss, multi) {
   var pills = prefs.map(function (p) {
     return '<span class="pill">' + esc_(p) + '　' + esc_(models.filter(function (x) { return x.meta.prefecture === p; }).map(function (x) { return x.meta.city; }).join('・')) + '</span>';
   }).join(' ');
-  var toc = many ? [['top', '表紙'], ['area', '対象エリア']].concat(TOC_.filter(function (x) {
+  var rural = model.pattern === 'rural';   // 田舎: エリア・物件数・検索ボリュームだけ
+  var ruralToc = [['area', '対象エリア'], ['counts', '物件数'], ['search', '検索ボリューム'], ['point', 'POINT']];
+  var toc = rural ? [['top', '表紙']].concat(ruralToc.filter(function (x) { var v = model.visible || {}; return v[x[0]] !== false; })) : many ? [['top', '表紙'], ['area', '対象エリア']].concat(TOC_.filter(function (x) {
       return ['income', 'trend', 'land', 'used_house', 'used_mansion', 'new_house', 'search', 'summary'].indexOf(x[0]) >= 0 && models.some(function (md) { var v = md.visible || {}; return v[x[0]] !== false && (x[0] !== 'trend' || !md.price_trend.hidden); });
     })).concat([['point', 'POINT'], ['competitors', '近隣HP']])
-    : [['top', '表紙']].concat(TOC_.filter(function (x) { var v = model.visible || {}; return (trendOn || x[0] !== 'trend') && v[x[0]] !== false && (x[0] !== 'summary' || ['land', 'used_house', 'used_mansion', 'new_house'].some(function (k) { return v[k] !== false; })); }));
+    : [['top', '表紙']].concat(TOC_.filter(function (x) { var v = model.visible || {}; return x[0] !== 'counts' && (trendOn || x[0] !== 'trend') && v[x[0]] !== false && (x[0] !== 'summary' || ['land', 'used_house', 'used_mansion', 'new_house'].some(function (k) { return v[k] !== false; })); }));
   var n = 0, N = function () { n++; return ('0' + n).slice(-2); };
   var alt = function () { return (n + 1) % 2 === 0 ? ' alt' : ''; };   // 次の連番が偶数なら薄いグレーの背景(非表示のセクションがあっても交互になる)
   var h = [];
@@ -206,7 +208,7 @@ function renderPage_(models, report, assets, styleCss, multi) {
 
   var trendOn = !tr.hidden, ID = function (k) { return k + sfx(mi); }, SFX = '';
   // 02 income
-  h.push('<section class="sec' + alt() + '" id="' + ID('income') + '"><div class="wrap rv"><p class="sec-no">' + N() + '　年収' + SFX + '</p><h2>' + esc_(inc.headline || (m.city + 'の平均世帯年収')) + '</h2>' +
+  if (!rural) h.push('<section class="sec' + alt() + '" id="' + ID('income') + '"><div class="wrap rv"><p class="sec-no">' + N() + '　年収' + SFX + '</p><h2>' + esc_(inc.headline || (m.city + 'の平均世帯年収')) + '</h2>' +
     (inc.body ? '<p class="lead">' + esc_(inc.body) + '</p>' : slot_('年収の説明文', ['平均年収・順位・階級別世帯数'])) +
     '<div class="split"><div class="card"><p class="sub">平均世帯年収</p>' +
     (haveBars ? '<div class="chart-d">' + barsFor(560) + '</div><div class="chart-c">' + barsFor(340) + '</div>' : slot_('平均世帯年収', ['市の平均年収', '県平均', '全国平均'])) + '</div>' +
@@ -230,7 +232,7 @@ function renderPage_(models, report, assets, styleCss, multi) {
     '<ul class="notes note" style="margin-top:14px">' + tr.ai_note.map(function (n) { return '<li>' + n + '</li>'; }).join('') + '</ul></div>' + srcline_(tr) + '</div></section>');
   // 04 land
   var vis = model.visible || { land: true, used_house: true, used_mansion: true, new_house: true };
-  if (vis.land) h.push('<section class="sec' + alt() + '" id="' + ID('land') + '"><div class="wrap rv"><p class="sec-no">' + N() + '　土地' + SFX + '</p><h2>' +
+  if (vis.land && !rural) h.push('<section class="sec' + alt() + '" id="' + ID('land') + '"><div class="wrap rv"><p class="sec-no">' + N() + '　土地' + SFX + '</p><h2>' +
     (land.tsubo_price_man != null ? esc_(m.city) + 'の土地相場は<span class="em">坪' + num_(land.tsubo_price_man) + '万円</span>' + (land.listings != null ? '、物件数は<span class="em">' + num_(land.listings) + '件</span>' : '') : esc_(m.city) + 'の土地価格相場・物件数') +
     '</h2><div class="grid g4">' + kpi_(land.tsubo_price_man, '万円/坪', '坪単価', 'accent') + kpi_(land.tsubo_price_low_rise_residential_man, '万円/坪', '低層住居専用地域相場', 'flat') +
     kpi_(land.tsubo_price_other_residential_man, '万円/坪', 'それ以外の住居専用地域', 'flat') + kpi_(land.listings, '件', '物件数', 'flat') + '</div>' +
@@ -245,7 +247,16 @@ function renderPage_(models, report, assets, styleCss, multi) {
     used_mansion: [['専有面積(中央値)', um.exclusive_area_median_m2, '㎡'], ['築年数(中央値)', um.age_median_years, '年']],
     new_house: [['建物面積(中央値)', nh.building_area_median_m2, '㎡'], ['土地面積(中央値)', nh.land_area_median_m2, '㎡']]
   };
-  [['used_house', uh, '中古戸建て'], ['used_mansion', um, '中古マンション'], ['new_house', nh, '新築戸建て']].forEach(function (x) { if (vis[x[0]]) h.push(houseSection_(ID(x[0]), N(), x[1], x[2], SFX, MED[x[0]])); });
+  [['used_house', uh, '中古戸建て'], ['used_mansion', um, '中古マンション'], ['new_house', nh, '新築戸建て']].forEach(function (x) { if (vis[x[0]] && !rural) h.push(houseSection_(ID(x[0]), N(), x[1], x[2], SFX, MED[x[0]])); });
+  // 物件数(田舎: 種別ごとの物件数と、物件総数)
+  if (rural && vis.counts !== false) {
+    var cntTypes = [['land', '土地', land], ['used_house', '中古戸建て', uh], ['used_mansion', '中古マンション', um], ['new_house', '新築戸建て', nh]].filter(function (x) { return vis[x[0]] !== false; });
+    h.push('<section class="sec' + alt() + '" id="' + ID('counts') + '"><div class="wrap rv"><p class="sec-no">' + N() + '　物件数' + SFX + '</p><h2>' +
+      (t.listings_total != null ? esc_(m.city) + 'の物件総数は<span class="em">' + num_(t.listings_total) + '件</span>' : esc_(m.city) + 'の物件数') + '</h2>' +
+      '<div class="grid g' + Math.min(Math.max(cntTypes.length, 1), 4) + '">' + cntTypes.map(function (x) { return kpi_(x[2].listings, '件', x[1] + 'の物件数', 'flat'); }).join('') + '</div>' +
+      (cntTypes.some(function (x) { return x[2].listings == null; }) ? '<div style="margin-top:14px">' + slot_('物件数', cntTypes.filter(function (x) { return x[2].listings == null; }).map(function (x) { return x[1] + 'の物件数'; })) + '</div>' : '') +
+      srcline_(t) + '</div></section>');
+  }
   // 08 search(見出しの文章は出さない。セクション名と表だけ)
   if (vis.search !== false) h.push('<section class="sec' + alt() + '" id="' + ID('search') + '"><div class="wrap rv"><p class="sec-no">' + N() + '　検索ボリューム' + SFX + '</p>' +
     '<div class="card"><table class="kw"><thead><tr><th scope="col">検索キーワード</th><th scope="col">月間平均検索ボリューム</th><th scope="col">予想クリック単価</th></tr></thead><tbody>' +
@@ -256,7 +267,7 @@ function renderPage_(models, report, assets, styleCss, multi) {
     (kwMissing ? '<div style="margin-top:14px">' + slot_('検索ボリューム・クリック単価', ['月間ボリューム・CPC下限・CPC上限']) + '</div>' : '') +
     '<p class="src">（' + esc_(kw.date) + '　' + esc_(kw.source) + '）</p></div></section>');
   // 09 summary
-  if (vis.land || vis.used_house || vis.used_mansion || vis.new_house) h.push('<section class="sec' + alt() + '" id="' + ID('summary') + '"><div class="wrap rv"><p class="sec-no">' + N() + '　物件総数・売却相場まとめ' + SFX + '</p><h2>' +
+  if (!rural) if (vis.land || vis.used_house || vis.used_mansion || vis.new_house) h.push('<section class="sec' + alt() + '" id="' + ID('summary') + '"><div class="wrap rv"><p class="sec-no">' + N() + '　物件総数・売却相場まとめ' + SFX + '</p><h2>' +
     (t.listings_total != null ? '物件総数<span class="em">' + num_(t.listings_total) + '件</span>、仲介単価は約<span class="em">' + t.brokerage_unit_display_man + '万円</span>' : '物件総数・売却相場まとめ') + '</h2>' +
     '<div class="big2">' + kpi_(t.brokerage_unit_display_man, '万円', '仲介単価(約)', 'accent') + kpi_(t.listings_total, '件', '物件総数', 'accent') + '</div>' +
     (t.listings_total == null ? slot_('物件総数・仲介単価', ['4種別すべての相場と物件数(各セクションの入力)']) : '') +
@@ -276,14 +287,14 @@ function renderPage_(models, report, assets, styleCss, multi) {
     (pointRounded != null ? '<p class="t">商圏で<b class="num">約' + num_(pointRounded) + '件</b>の物件情報数を担保できれば、商圏No.1の情報量を担保するHPを作り上げることが実証される</p>' :
       '<div class="slot"><b>未入力: 物件総数</b>4種別の物件数が揃うと自動で表示されます。</div>') + '</div></div></section>');
   // competitors
-  h.push('<section class="sec' + alt() + '" id="competitors"><div class="wrap rv comp"><p class="sec-no">' + N() + '　近隣不動産会社のHP</p><h2>近隣不動産会社のHPだと・・・</h2>' +
+  if (!rural) h.push('<section class="sec' + alt() + '" id="competitors"><div class="wrap rv comp"><p class="sec-no">' + N() + '　近隣不動産会社のHP</p><h2>近隣不動産会社のHPだと・・・</h2>' +
     (comp.items.length ? '<div class="grid g3">' + comp.items.map(function (c) {
       return '<div class="card"><p class="name">▼' + esc_(c.name) + '（' + esc_(c.area) + '）</p>' + (c.url ? '<p><a href="' + esc_(c.url) + '" rel="noopener noreferrer" target="_blank" style="word-break:break-all;font-size:.875rem">' + esc_(c.url) + '</a></p>' : '') +
         '<p class="cnt">掲載物件数：' + (c.listing_count != null ? '<b class="num">' + num_(c.listing_count) + '</b>件' : '<span class="note">未入力</span>') + '</p></div>';
     }).join('') + '</div>' + (comp.items.length < 3 ? '<div style="margin-top:14px">' + slot_('近隣不動産会社(3社)・掲載物件数', ['近隣不動産会社(名称,所在市,URL,掲載物件数)', '検索語: ' + comp.queries.join(' / ')]) + '</div>' : '') :
       slot_('近隣不動産会社3社', ['近隣不動産会社(名称,所在市,URL,掲載物件数)', '検索語: ' + comp.queries.join(' / ')])) +
     '<p class="note" style="margin-top:20px">※「' + esc_(m.city) + '　不動産・土地・中古」とそれぞれ検索し、その中から、SEO上位のものを選んでおります</p></div></section>');
-  h.push('<section class="sec' + alt() + '" id="listings"><div class="wrap rv"><p class="sec-no">' + N() + '　弊社加盟店様の物件情報量</p><h2>弊社加盟店様の物件情報量</h2><figure class="fig"><img src="' + assets.listings + '" alt="加盟店様のホームページの物件掲載例" loading="lazy"></figure></div></section>');
+  if (!rural) h.push('<section class="sec' + alt() + '" id="listings"><div class="wrap rv"><p class="sec-no">' + N() + '　弊社加盟店様の物件情報量</p><h2>弊社加盟店様の物件情報量</h2><figure class="fig"><img src="' + assets.listings + '" alt="加盟店様のホームページの物件掲載例" loading="lazy"></figure></div></section>');
   h.push('<section class="sec q" id="question"><div class="wrap rv"><img class="th" src="' + assets.thinker + '" alt="考え込む男性のイラスト"><h2>どちらのサイトが<br>エンドユーザー様にとって<br><span class="em">魅力的なサイト</span>でしょうか？</h2>' +
     (model.cta_url ? '<a class="btn" href="' + esc_(model.cta_url) + '">お問い合わせ・資料請求</a>' : '') + '<button class="btn" style="background:#fff;border:2px solid var(--c-ink)" onclick="window.print()">PDFで保存(印刷)</button></div></section>');
   h.push('<footer class="foot"><div class="wrap"><p>' + esc_(m.company) + ' 御中　' + (many ? prefs.map(function (p) { return esc_(p); }).join('・') + ' ' + cityNames : esc_(m.prefecture) + esc_(m.city)) + '　エリア調査シート（' + m.created_display + ' 作成）</p><p>' + esc_(m.map_source) + '</p><p><img src="' + assets.logoTeal + '" alt="物件王" style="height:22px;margin-top:10px"></p></div></footer>');
