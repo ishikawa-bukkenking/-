@@ -164,8 +164,8 @@ function regenerateCore() {
     var result = transformRow(ir, mapping, ambiguous, fuzzyIndex);
     if (result.excludedReason) {
       excludedItems.push({
-        no: ir['取引No'], date: ir['取引日'], client: ir['貸方取引先'],
-        label: ir['貸方補助科目'], amount: ir['借方金額(円)'],
+        no: ir['取引No'], date: ir['取引日'], client: getCompany(ir),
+        label: getLabel(ir), amount: ir['借方金額(円)'],
         reason: result.excludedReason, category: '除外(変換結果に含まれない)'
       });
       continue;
@@ -178,8 +178,8 @@ function regenerateCore() {
     outRows.push(result.row);
     for (var j = 0; j < result.reviews.length; j++) {
       reviewItems.push({
-        no: ir['取引No'], date: result.row['取引日'], client: ir['貸方取引先'],
-        label: ir['貸方補助科目'], amount: ir['借方金額(円)'],
+        no: ir['取引No'], date: result.row['取引日'], client: getCompany(ir),
+        label: getLabel(ir), amount: ir['借方金額(円)'],
         reason: result.reviews[j], category: '要確認(変換結果には含む)'
       });
     }
@@ -265,6 +265,22 @@ function regenerateCore() {
     inferredCount: regInfo.inferred,
     compoundInfo: compoundInfo
   };
+}
+
+/**
+ * 元データ（MF会計の請求書発行時仕訳CSV）は、書き出し方によって列の使い方が違う。
+ *   新形式: 商品ラベル=摘要 / 会社名=借方補助科目・貸方補助科目（貸方取引先は空）
+ *   旧形式: 商品ラベル=貸方補助科目 / 会社名=貸方取引先（摘要は空）
+ * どちらでも読めるように、行ごとに判定する。
+ */
+function getLabel(ir) {
+  var memo = String(ir['摘要'] || '').trim();
+  if (memo) return memo;
+  return String(ir['貸方補助科目'] || '');
+}
+
+function getCompany(ir) {
+  return String(ir['貸方取引先'] || ir['借方補助科目'] || ir['貸方補助科目'] || '');
 }
 
 function dateSortValue(d) {
@@ -557,8 +573,8 @@ function buildReceivableRow(ir) {
   var amountRaw = ir['借方金額(円)'];
   var amount = (amountRaw === '' || amountRaw === null || amountRaw === undefined) ? 0 : Number(amountRaw);
   if (amount === 0) return null;
-  var company = ir['貸方取引先'] || ir['借方補助科目'] || '';
-  var label = String(ir['貸方補助科目'] || '').split('?').join('～').split('？').join('～');
+  var company = getCompany(ir);
+  var label = getLabel(ir).split('?').join('～').split('？').join('～');
 
   var row = {};
   for (var h = 0; h < HEADERS.length; h++) row[HEADERS[h]] = '';
@@ -609,7 +625,7 @@ function transformRow(ir, mapping, ambiguous, fuzzyIndex) {
   var reviews = [];
   var amountRaw = ir['借方金額(円)'];
   var amount = (amountRaw === '' || amountRaw === null || amountRaw === undefined) ? 0 : Number(amountRaw);
-  var label = String(ir['貸方補助科目'] || '');
+  var label = getLabel(ir);
 
   if (amount === 0) {
     return { row: null, reviews: [], excludedReason: '借方金額(円)が0円のため出力対象外（除外ルール）', needsRegistration: false, label: label };
@@ -626,7 +642,7 @@ function transformRow(ir, mapping, ambiguous, fuzzyIndex) {
   row['取引No'] = ir['取引No'];
   row['取引日'] = formatDate(ir['取引日']);
   row['借方勘定科目'] = '前受金';
-  row['借方補助科目'] = ir['貸方取引先'];
+  row['借方補助科目'] = getCompany(ir);
   row['借方部門'] = '';
   row['借方取引先'] = '';
   row['借方税区分'] = '対象外'; // 前受金は不課税。元データの借方（売掛金側）の税区分は引き継がない
