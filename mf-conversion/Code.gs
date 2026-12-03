@@ -30,6 +30,7 @@
  * 出力する2つのデータ:
  *   データ1「変換結果1（売掛金・前受金）」
  *       (借方)売掛金[補助科目=会社名] / (貸方)前受金[補助科目=会社名]
+ *       同じ会社・同じ取引日は複合仕訳（取引Noを共通化、借方は1行目に合計）
  *   データ2「変換結果（前受金取り崩し仕訳）」
  *       (借方)前受金[補助科目=会社名] / (貸方)売上高[補助科目=物件王会費など]
  *       懇親会費は (貸方)会議費・課仕10%
@@ -126,7 +127,8 @@ function regenerate() {
     '除外行数(0円): ' + result.excludedItems.length + '\n' +
     '要確認件数: ' + result.reviewItems.length + '\n' +
     'カテゴリマッピング表に自動登録: ' + result.registeredCount + '件（うち類似ラベルから自動入力 ' + result.inferredCount + '件）\n' +
-    '複合仕訳化した取引: ' + result.compoundInfo.groupedCount + '件（' + result.compoundInfo.rowsAffected + '行）\n' +
+    '複合仕訳化した取引(データ1): ' + result.arCompoundInfo.groupedCount + '件（' + result.arCompoundInfo.rowsAffected + '行）\n' +
+    '複合仕訳化した取引(データ2): ' + result.compoundInfo.groupedCount + '件（' + result.compoundInfo.rowsAffected + '行）\n' +
     '\n' +
     '対象月: ' + result.batchMonth + '（アーカイブに記録）\n' +
     'アーカイブ累計行数: ' + result.archiveInfo.totalRows
@@ -205,6 +207,16 @@ function regenerateCore() {
     if (a['借方補助科目'] > b['借方補助科目']) return 1;
     return Number(a['取引No']) - Number(b['取引No']);
   });
+  // データ1も複合仕訳化: 同じ会社・同じ取引日の行を1つの取引Noにまとめる
+  // （借方=売掛金は1行目に合計、2行目以降は0円。貸方=前受金は各行そのまま）
+  var arCompoundInfo = combineCompoundEntries(arRows);
+  arRows.sort(function (a, b) {
+    if (a['借方補助科目'] < b['借方補助科目']) return -1;
+    if (a['借方補助科目'] > b['借方補助科目']) return 1;
+    var da = dateSortValue(a['取引日']), db = dateSortValue(b['取引日']);
+    if (da !== db) return da - db;
+    return Number(a['取引No']) - Number(b['取引No']);
+  });
 
   var regInfo = registerMappingItems(mappingSheet, newLabels);
   var registeredCount = regInfo.total;
@@ -244,6 +256,7 @@ function regenerateCore() {
     inputRows: inputRows,
     outRows: outRows,
     arRows: arRows,
+    arCompoundInfo: arCompoundInfo,
     reviewItems: reviewItems,
     excludedItems: excludedItems,
     batchMonth: batchMonth,
