@@ -163,13 +163,14 @@ def test_pdf_house_sections_fit_one_page(tmp_path):
 
 
 @pytest.mark.skipif(not (ROOT / "node_modules" / "playwright-core").exists() or not _chrome() or subprocess.run(["which", "pdftotext"], capture_output=True).returncode != 0, reason="ブラウザまたは pdftotext が無い")
-def test_pdf_area_page_fits_one_page_with_many_long_franchises(tmp_path):
+@pytest.mark.parametrize("mode", ["long", "short"])
+def test_pdf_area_page_fits_one_page_with_many_long_franchises(tmp_path, mode):
     """PDFにしたとき、加盟店が多く名前・URLが長くても、対象エリア(地図・世帯数・加盟店の一覧)が1ページに収まる"""
     html, pdf = tmp_path / "area.html", tmp_path / "area.pdf"
     geo = ROOT / "data" / "cache" / "長野県"
     if not geo.exists():
         pytest.skip("境界データが無い")
-    subprocess.run(["node", str(ROOT / "tests" / "pdf_area.js"), str(geo), str(html)], check=True, capture_output=True, timeout=120)
+    subprocess.run(["node", str(ROOT / "tests" / "pdf_area.js"), str(geo), str(html), mode], check=True, capture_output=True, timeout=120)
     subprocess.run(["node", str(ROOT / "tests" / "pdf_print.mjs"), _chrome(), str(html), str(pdf)], check=True, capture_output=True, timeout=120)
     n = int(next(l for l in subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True).stdout.splitlines() if l.startswith("Pages")).split()[1])
     pages = [subprocess.run(["pdftotext", "-f", str(i), "-l", str(i), "-layout", str(pdf), "-"], capture_output=True, text=True).stdout for i in range(1, n + 1)]

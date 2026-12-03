@@ -156,16 +156,17 @@ function groupAreaSections_(cap, models, N) {
 function frZoomStyle_(items) {
   if (!items || items.length <= 6) return '';
   var rows = Math.ceil(items.length / 3), lines = 0, i, j;
-  for (i = 0; i < rows; i++) {
+  for (i = 0; i < rows; i++) {   // 一覧の高さ(行数)の見積もり: 3列で並ぶので、行ごとに一番高いもの
     var mx = 0;
     for (j = 0; j < 3; j++) {
       var f = items[i * 3 + j]; if (!f) continue;
-      var l = Math.ceil(String(f.name || '').length / 15) + 1 + (f.url ? Math.min(2, Math.ceil(String(f.url).length / 34)) : 0);
+      var l = Math.ceil(String(f.name || '').length / 15) + 1 + (f.url ? 1 + Math.min(2, Math.ceil(String(f.url).length / 34)) : 0);   // 名前 + 住所 + (「不動産HP」+ URL)
       if (l > mx) mx = l;
     }
     lines += mx;
   }
-  var z = Math.max(0.5, Math.min(0.76, 0.76 * 15 / Math.max(lines, 1)));
+  // 1ページ(約726px)に、見出し・地図・世帯数・凡例(約520px)+一覧(1行17.7px)が収まるように、余裕を見て拡大率を決める
+  var z = Math.max(0.5, Math.min(0.76, 0.76 * 680 / (520 + 17.7 * Math.max(lines, 1))));
   return ' style="--fz:' + z.toFixed(2) + '"';
 }
 
