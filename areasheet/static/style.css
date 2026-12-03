@@ -222,7 +222,7 @@ a{color:var(--c-ink)}
   .foot{padding:6mm 0;break-before:avoid;page-break-before:avoid}
   /* 各ページの内容が小さく見えないよう、セクションごとに拡大率を決める(内容が1ページに収まる範囲で最大に。価格推移は文章とグラフを1ページに収めるため少し縮める) */
   /* 対象エリア: 左に地図、右に世帯数と加盟店一覧(県内の全加盟店が並んでも1ページに収める) */
-  #area>.wrap{display:grid;grid-template-columns:42% 1fr;column-gap:20px;align-items:start}
+  #area>.wrap{display:grid;grid-template-columns:42% 1fr;grid-template-rows:auto auto auto 1fr;column-gap:20px;align-items:start}   /* 地図が2行にまたがるとき、余りの高さを下の行(加盟店)に回す。世帯数の行を引き延ばして、加盟店が次のページに送られないように */
   #area>.wrap>.sec-no,#area>.wrap>h2,#area>.wrap>.src{grid-column:1/-1}
   #area .split{display:contents}
   #area .split>div:first-child{grid-column:1;grid-row:3/5}
@@ -230,6 +230,16 @@ a{color:var(--c-ink)}
   #area .fr-card{grid-column:2;grid-row:4;margin-top:10px}
   #area .fr-all{grid-template-columns:repeat(2,1fr);gap:8px}
   #area .fr li{padding:8px 12px}
+  /* 加盟店が多いとき(7社以上): 加盟店の一覧を、地図と世帯数の下に全幅・3列で並べ、1ページに収める */
+  #area.many>.wrap{grid-template-rows:auto auto auto auto}
+  #area.many .split>div:first-child{grid-column:1;grid-row:3}
+  #area.many .split>.grid{grid-column:2;grid-row:3}
+  #area.many .fr-card{grid-column:1/-1;grid-row:4;margin-top:8px}
+  #area.many .fr-all{grid-template-columns:repeat(3,1fr);gap:6px}
+  #area.many .area-map{max-height:92mm}
+  #area.many .fr a{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}   /* 長いURLは2行まで(PDFが1ページに収まるように。リンクは有効のまま) */
+  #area.many .fr li b{font-size:.9rem;line-height:1.35}
+  #area.many .fr li{padding:6px 10px}#area .fr a{word-break:break-all;font-size:.75rem;line-height:1.4}#area .fr li .note{font-size:.75rem}
   #area .area-map{max-height:150mm}
   /* 複数エリアの項目: エリアごとに1ページ(連番・項目名は各ページに出す) */
   .grouped{min-height:0;display:block}
@@ -242,7 +252,7 @@ a{color:var(--c-ink)}
   [id^="income"] .areablk{zoom:.92;--z:.92}[id^="trend"] .areablk{zoom:.76;--z:.76}[id^="land"] .areablk{zoom:.88;--z:.88}
   [id^="used_house"] .areablk,[id^="used_mansion"] .areablk,[id^="new_house"] .areablk{zoom:.8;--z:.8}
   [id^="search"] .areablk,[id^="counts"] .areablk{zoom:1.3;--z:1.3}[id^="summary"] .areablk{zoom:1.05;--z:1.05}
-  #top>.wrap{zoom:1.3}#area>.wrap{zoom:.9}#area.many>.wrap{zoom:.76}[id^="income"]>.wrap{zoom:.92}[id^="trend"]>.wrap{zoom:.76}[id^="land"]>.wrap{zoom:.88}
+  #top>.wrap{zoom:1.3}#area>.wrap{zoom:.9}#area.many>.wrap{zoom:var(--fz,.76)}[id^="income"]>.wrap{zoom:.92}[id^="trend"]>.wrap{zoom:.76}[id^="land"]>.wrap{zoom:.88}
   [id^="used_house"]>.wrap,[id^="used_mansion"]>.wrap,[id^="new_house"]>.wrap{zoom:.8}
   [id^="search"]>.wrap,[id^="counts"]>.wrap{zoom:1.3}[id^="summary"]>.wrap{zoom:1.05}.point>.wrap{zoom:1.3}#competitors>.wrap{zoom:1.4}#listings>.wrap{zoom:1.3}.q>.wrap{zoom:1.15}
   a{text-decoration:none;color:inherit}
